@@ -14,12 +14,13 @@
 (setq native-comp-enable-subr-trampolines nil)
 
 (setq clutch-connection-alist
-      '(("pg-dev-rx-plm" . (:backend pg    :profile-entry "pg/dev/rx-plm"))
-        ("pg-prod-txled" . (:backend pg    :profile-entry "pg/prod/txled"))
-        ("tw-dev-yg"     . (:backend mysql :profile-entry "mysql/dev/tw-yg"))
-        ("tw-prod"       . (:backend mysql :profile-entry "mysql/prod/tw"))
-        ("fawa-dev-ssh"  . (:backend mysql :profile-entry "mysql/dev/fwh-ssh"))
-        ("redis-dev"     . (:backend redis :profile-entry "redis/dev"))))
+      '(("pg-dev-rx-plm"  . (:backend pg    :profile-entry "pg/dev/rx-plm"))
+        ("pg-prod-txled"  . (:backend pg    :profile-entry "pg/prod/txled"))
+        ("tw-dev-yg"      . (:backend mysql :profile-entry "mysql/dev/tw-yg"))
+        ("tw-prod"        . (:backend mysql :profile-entry "mysql/prod/tw"))
+        ("fawa-dev-ssh"   . (:backend mysql :profile-entry "mysql/dev/fwh-ssh"))
+        ("fawa-dev-local" . (:backend mysql :profile-entry "mysql/dev/fwh-local"))
+        ("redis-dev"      . (:backend redis :profile-entry "redis/dev"))))
 
 ;; SQL 编辑模式
 (use-package sql

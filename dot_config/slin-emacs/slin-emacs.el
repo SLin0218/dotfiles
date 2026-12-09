@@ -84,8 +84,6 @@
 (with-eval-after-load 'dired (require 'init-dired))
 
 ;; 注册命令级自动加载 (Autoload)，按需瞬时触发
-(autoload 'v2ex "init-v2ex" "V2EX client" t)
-(autoload 'v2ex-set-token "init-v2ex" "Set V2EX token" t)
 (autoload 'dape "init-dap" "Dape debugger" t)
 (autoload 'clutch "init-database" "Clutch database UI" t)
 
@@ -95,8 +93,7 @@
     (require 'init-dired)
     (require 'init-org)
     (require 'init-dap)
-    (require 'init-database)
-    (require 'init-v2ex)))
+    (require 'init-database)))
 
 ;; 6. 加载本地自定义变量文件
 (when (and custom-file (file-exists-p custom-file))

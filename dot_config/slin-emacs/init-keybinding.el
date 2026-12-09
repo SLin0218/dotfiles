@@ -128,11 +128,6 @@
   (evil-define-key 'normal 'global (kbd "<leader>me") 'my/code-diff-dwim)
   (evil-define-key 'normal 'global (kbd "<leader>mE") 'magit-ediff)
 
-  ;; V2EX 客户端与主页 Dashboard
-  (evil-define-key 'normal 'global (kbd "<leader>xv") 'v2ex)
-  (evil-define-key 'normal 'global (kbd "<leader>vv") 'v2ex)
-  (evil-define-key 'normal 'global (kbd "<leader>xs") 'v2ex-set-token)
-
   (evil-mode 1))
 
 ;; 全局按键重映射 (例如 M-v 粘贴)

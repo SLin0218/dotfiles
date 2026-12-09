@@ -58,6 +58,9 @@
           };
           "Hotkey/PrevPage"."0" = "Up";
           "Hotkey/NextPage"."0" = "Down";
+          "Behavior/DisabledAddons" = {
+            "0" = "clipboard";
+          };
           Behavior = {
             ActiveByDefault = false;
             resetStateWhenFocusIn = "No";
@@ -71,7 +74,6 @@
             OverrideXkbOption = false;
             CustomXkbOption = "";
             EnabledAddons = "";
-            DisabledAddons = "";
             PreloadInputMethod = true;
             AllowInputMethodForPassword = false;
             ShowPreeditForPassword = false;

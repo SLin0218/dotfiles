@@ -43,7 +43,7 @@
         nodejs
         pnpm
         fzf
-        mycli
+        # mycli
         httpie
         pandoc
         (texlive.withPackages (
@@ -87,6 +87,13 @@
         cmake
         gnumake
         gcc
+
+        # rust
+        rustc
+        cargo
+        clippy
+        rustfmt
+        rust-analyzer
 
 {{- if eq .chezmoi.os "linux" }}
         pkgs.emacs-pgtk
