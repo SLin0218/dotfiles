@@ -49,6 +49,7 @@ global WSL_ALACRITTY := "Microsoft.RemoteApp.Ku6dRE3tq348GP4jeDgI31VkoKJWfObBXFW
 global WSL_BRAVE     := "Microsoft.RemoteApp.DE5h9On/NmGZ34GGwQxZzMB8wUT8DZ/CpipCPAxF5+k="
 global WSL_IDEA      := "Microsoft.RemoteApp.SR67TpuXk3JAGcUT8rOJInfJvgAr5Q/UpG7Lu3fD8iI="
 global WSL_EMACS     := "Microsoft.RemoteApp.pOnqGn518sswxVIvIpBzRGlDUs9VDX85oMQOWuhYLik="
+global WSL_QODER_CN  := "Microsoft.RemoteApp.Q6X8/zSGfuy3YSXVccKedR03am4FJJ1cqvUgK+5L6+o="
 
 ; ==========================================
 ; 仅在指定 app 中生效的快捷键
@@ -288,7 +289,8 @@ CapsLock & g::
 }
 CapsLock & n::
 {
-    ToggleWSLApp(WSL_IDEA, "wsl.exe --cd ~ -- intellij-idea", , "Hide")
+    ; ToggleWSLApp(WSL_IDEA, "wsl.exe --cd ~ -- intellij-idea", , "Hide")
+    ToggleWSLApp(WSL_QODER_CN, "wsl.exe --cd ~ -- qoder-cn", , "Hide")
 }
 CapsLock & u::
 {

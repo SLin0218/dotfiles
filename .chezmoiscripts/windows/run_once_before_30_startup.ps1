@@ -1,4 +1,4 @@
-# 1. 动态获取当前 Windows 的用户开机启动文件夹路径
+﻿# 1. 动态获取当前 Windows 的用户开机启动文件夹路径
 $startupFolder = [System.IO.Path]::Combine($env:APPDATA, 'Microsoft\Windows\Start Menu\Programs\Startup')
 $shortcutPath = [System.IO.Path]::Combine($startupFolder, 'AutoHotkey.lnk')
 
@@ -46,8 +46,9 @@ if (Test-Path $pfwShortcut) {
 }
 
 if (Test-Path $pfwBinary) {
-    # 采用官方标准的注册表 HKCU 启动项
-    Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "PinentryForWindowsBroker" -Value "`"$pfwBinary`" $pfwArgs"
-    Write-Host "✅ PinentryForWindows Broker 开机自启配置成功（注册表 Run 项）！" -ForegroundColor Green
+    # 采用注册表 HKCU 启动项，并通过 conhost.exe --headless 静默后台启动（避免被 Windows Terminal 托管弹窗并在关闭终端时终止）
+    $conhost = "$env:SystemRoot\System32\conhost.exe"
+    Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "PinentryForWindowsBroker" -Value "`"$conhost`" --headless `"$pfwBinary`" $pfwArgs"
+    Write-Host "✅ PinentryForWindows Broker 开机自启配置成功（注册表 Run 项 / 无窗口后台）！" -ForegroundColor Green
 }
 
