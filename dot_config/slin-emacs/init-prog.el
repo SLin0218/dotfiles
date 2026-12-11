@@ -4,7 +4,7 @@
 ;;
 ;; 编程语言环境支持：
 ;; 1. 项目管理 (project.el) 与 Tree-sitter (treesit-auto)。
-;; 2. LSP (Eglot) 极其深度优化 (Java/JDTLS, Python/Pyright, Nix/Nixd)。
+;; 2. LSP (Eglot) 极其深度优化 (Java/JDTLS, Python/Pyright, Nix/Nixd, Vue/Volar, TS/JS)。
 ;; 3. 代码格式化 (Apheleia)、Flymake 语法检查及常规 Major Modes。
 ;;
 
@@ -61,6 +61,163 @@
           (project-dired "Dired" ?d)
           (project-eshell "Eshell" ?e))))
 
+;; 多实例项目管理：窗口标题显示项目名、支持独立进程与手动选目录、项目级会话自动保存与恢复
+(require 'desktop)
+
+(defvar slin/current-project-root nil
+  "当前 Emacs 实例绑定的项目根目录，用于项目级会话保存与窗口标题显示。")
+
+(defconst slin/project-session-base-dir
+  (expand-file-name ".cache/project-sessions" user-emacs-directory)
+  "各项目独立 desktop 会话缓存根目录（不污染项目仓库）。")
+
+(setq desktop-save t
+      desktop-load-locked-desktop 'check-pid
+      desktop-restore-frames nil
+      desktop-restore-eager 5
+      desktop-auto-save-timeout nil
+      desktop-modes-not-to-save
+      '(tags-table-mode dired-mode treemacs-mode magit-mode magit-status-mode
+        vterm-mode eshell-mode compilation-mode help-mode helpful-mode))
+
+(setq frame-title-format
+      '(:eval
+        (let* ((proj-root (or slin/current-project-root
+                              (when-let* ((proj (and (fboundp 'project-current) (project-current nil))))
+                                (project-root proj))))
+               (proj-name (when proj-root
+                            (file-name-nondirectory (directory-file-name proj-root)))))
+          (if proj-name
+              (format "Emacs - %s (%s)" proj-name (buffer-name))
+            (format "Emacs - %s" (buffer-name))))))
+
+(defun slin/project-session-dir (project-root)
+  "返回 PROJECT-ROOT 对应的独立会话目录并确保存在。"
+  (let* ((canonical (file-name-as-directory (expand-file-name project-root)))
+         (dir (expand-file-name (md5 canonical) slin/project-session-base-dir)))
+    (unless (file-directory-p dir)
+      (make-directory dir t))
+    dir))
+
+(defun slin/project--remember (dir)
+  "将 DIR 记入 project.el 已保存项目列表（兼容无 Git 标记的普通目录）。"
+  (require 'project)
+  (if-let* ((proj (project-current nil dir)))
+      (project-remember-project proj)
+    (when (fboundp 'project--remember-dir)
+      (project--remember-dir dir))))
+
+(defun slin/project--read-saved-dir (prompt)
+  "从已保存项目列表中选择目录，或通过交互方式手动浏览选择新项目路径。"
+  (require 'project)
+  (project--ensure-read-project-list)
+  (let* ((browse-label "[+ 手动选择其他目录...]")
+         (roots (cl-remove-if-not #'file-directory-p (project-known-project-roots)))
+         (candidates (append roots (list browse-label)))
+         (choice (completing-read prompt candidates nil nil)))
+    (when (and choice (not (string-empty-p choice)))
+      (let* ((raw-dir (if (string= choice browse-label)
+                          (let ((default-dir (if (file-directory-p "~/Workspace/")
+                                                 "~/Workspace/"
+                                               "~/")))
+                            (read-directory-name "Select project directory: " default-dir nil t))
+                        choice))
+             (expanded (file-name-as-directory (expand-file-name raw-dir))))
+        (unless (file-directory-p expanded)
+          (user-error "项目目录不存在: %s" expanded))
+        (slin/project--remember expanded)
+        expanded))))
+
+(defun slin/project-setup-recentf (root session-dir)
+  "将 `recentf' 切换到项目专属存储文件，实现多实例隔离。
+首次为项目创建时，会从全局历史中自动筛选属于 ROOT 的记录作为初始列表。"
+  (require 'recentf)
+  (let* ((proj-recentf (expand-file-name "recentf" session-dir))
+         (prev-list recentf-list))
+    (setq recentf-save-file proj-recentf)
+    (if (file-exists-p proj-recentf)
+        (progn
+          (setq recentf-list nil)
+          (let ((inhibit-message t))
+            (recentf-load-list)))
+      (setq recentf-list
+            (cl-remove-if-not
+             (lambda (f)
+               (string-prefix-p root (expand-file-name f)))
+             prev-list)))))
+
+(defun slin/project-save-session ()
+  "保存当前实例绑定项目的窗口布局、打开的文件与项目专属 recentf。"
+  (when (and slin/current-project-root
+             (not noninteractive)
+             (file-directory-p slin/current-project-root))
+    (let ((session-dir (slin/project-session-dir slin/current-project-root)))
+      (ignore-errors
+        (desktop-save session-dir t))
+      (when (bound-and-true-p recentf-mode)
+        (ignore-errors
+          (recentf-save-list))))))
+
+(defun slin/project-activate (dir)
+  "将当前 Emacs 实例绑定到项目 DIR，若有已保存会话则自动恢复，否则打开项目目录。"
+  (let* ((root (file-name-as-directory (expand-file-name dir)))
+         (session-dir (slin/project-session-dir root))
+         (desktop-file (expand-file-name desktop-base-file-name session-dir)))
+    (setq slin/current-project-root root
+          default-directory root)
+    (slin/project--remember root)
+    (slin/project-setup-recentf root session-dir)
+    (if (file-exists-p desktop-file)
+        (progn
+          (desktop-read session-dir)
+          ;; 若旧会话中缓存了 fundamental-mode 的文件，重新按 auto-mode-alist 识别模式
+          (dolist (buf (buffer-list))
+            (with-current-buffer buf
+              (when (and buffer-file-name (eq major-mode 'fundamental-mode))
+                (normal-mode))))
+          (message "已恢复项目会话: %s" (file-name-nondirectory (directory-file-name root))))
+      (dired root))))
+
+(defun slin/project-open-in-new-instance (&optional dir)
+  "像 IDEA 多窗口一样，启动一个全新的独立 Emacs 进程打开已保存或手动选择的项目。"
+  (interactive)
+  (let ((target (or dir (slin/project--read-saved-dir "New Emacs instance for project: "))))
+    (when target
+      (let* ((target (file-name-as-directory (expand-file-name target)))
+             (default-directory target)
+             (proj-name (file-name-nondirectory (directory-file-name target)))
+             (title (format "Emacs - %s" proj-name)))
+        (unless (file-directory-p target)
+          (user-error "项目目录不存在: %s" target))
+        (if (eq system-type 'darwin)
+            (start-process "emacs-instance" nil
+                           "open" "-n" "-a" "Emacs" "--args" "--chdir" target target)
+          (start-process "emacs-instance" nil
+                         (expand-file-name invocation-name invocation-directory)
+                         "--chdir" target "--title" title target))
+        (message "已在新 Emacs 实例中打开项目: %s" proj-name)))))
+
+(defun slin/startup-select-project ()
+  "启动时处理项目会话：带目录参数则自动恢复该项目会话，无参数则弹出项目选择器。"
+  (when (and (not noninteractive)
+             (not (daemonp)))
+    (cond
+     ;; 1. 通过目录参数启动（例如从新实例拉起）：自动绑定并恢复该项目会话
+     ((derived-mode-p 'dired-mode)
+      (let ((dir (file-name-as-directory (expand-file-name default-directory))))
+        (slin/project-activate dir)))
+     ;; 2. 无文件/目录参数启动：弹出已保存项目选择器（支持手动浏览目录）
+     ((not buffer-file-name)
+      (condition-case nil
+          (when-let* ((dir (slin/project--read-saved-dir "Open saved project (C-g for scratch): ")))
+            (slin/project-activate dir))
+        (quit nil))))))
+
+(add-hook 'emacs-startup-hook
+          (lambda ()
+            (run-at-time 0.05 nil #'slin/startup-select-project)))
+(add-hook 'kill-emacs-hook #'slin/project-save-session)
+
 
 ;; ---------------------------------------------------------------------------
 ;; 2. Tree-sitter 语法解析支持
@@ -78,6 +235,7 @@
   :custom
   (treesit-auto-install 'prompt)
   :config
+  (treesit-auto-add-to-auto-mode-alist 'all)
   (global-treesit-auto-mode 1))
 
 
@@ -96,7 +254,13 @@
   :ensure nil
   :hook
   ((python-mode python-ts-mode
-                java-mode java-ts-mode
+                ;; java-mode / java-ts-mode 不自动启动 JDTLS，需要时手动执行 M-x eglot
+                vue-mode
+                js-mode js-ts-mode
+                typescript-ts-mode tsx-ts-mode
+                css-mode css-ts-mode scss-mode
+                html-mode mhtml-mode html-ts-mode
+                json-ts-mode
                 lua-mode yaml-mode nix-mode) . my-eglot-ensure-safe)
   :config
   ;; 限制 Eglot 的文件监听，防止大项目下文件描述符被耗尽
@@ -177,15 +341,95 @@
   (add-to-list 'eglot-server-programs '(nix-mode . ("nixd")))
   (add-to-list 'eglot-server-programs `((python-mode python-ts-mode) . ("pyright-langserver" "--stdio")))
 
+  ;; 跨平台探测 TypeScript SDK (tsdk) 路径：优先当前项目 node_modules，其次向上级目录与全局安装路径回退
+  (defun my/find-typescript-tsdk ()
+    "Locate TypeScript `lib' directory for Vue Language Server (Volar)."
+    (let* ((project-dir (when-let* ((proj (project-current)))
+                          (project-root proj)))
+           (dom-dir (when default-directory
+                      (locate-dominating-file default-directory "node_modules/typescript/lib")))
+           (candidates
+            (delq nil
+                  (list
+                   (and project-dir (expand-file-name "node_modules/typescript/lib" project-dir))
+                   (and dom-dir (expand-file-name "node_modules/typescript/lib" dom-dir))
+                   (expand-file-name "~/.local/lib/node_modules/typescript/lib")
+                   (expand-file-name "~/.local/node_modules/typescript/lib")
+                   (expand-file-name "~/.local/share/nvim/mason/packages/typescript-language-server/node_modules/typescript/lib")
+                   (and (getenv "LOCALAPPDATA")
+                        (expand-file-name "nvim-data/mason/packages/typescript-language-server/node_modules/typescript/lib"
+                                          (getenv "LOCALAPPDATA")))
+                   (and (getenv "APPDATA")
+                        (expand-file-name "npm/node_modules/typescript/lib" (getenv "APPDATA")))))))
+      (cl-find-if (lambda (dir)
+                    (and (file-directory-p dir)
+                         (file-exists-p (expand-file-name "typescript.js" dir))))
+                  candidates)))
+
+  ;; 跨平台探测 @vue/typescript-plugin 路径（使 typescript-language-server 在 .ts/.js 中理解 .vue 导入）
+  (defun my/find-vue-typescript-plugin ()
+    "Locate `@vue/typescript-plugin' directory if installed."
+    (let* ((project-dir (when-let* ((proj (project-current)))
+                          (project-root proj)))
+           (candidates
+            (delq nil
+                  (list
+                   (and project-dir (expand-file-name "node_modules/@vue/typescript-plugin" project-dir))
+                   (expand-file-name "~/.local/lib/node_modules/@vue/typescript-plugin")
+                   (expand-file-name "~/.local/node_modules/@vue/typescript-plugin")
+                   (expand-file-name "~/.local/share/nvim/mason/packages/vue-language-server/node_modules/@vue/typescript-plugin")
+                   (and (getenv "LOCALAPPDATA")
+                        (expand-file-name "nvim-data/mason/packages/vue-language-server/node_modules/@vue/typescript-plugin"
+                                          (getenv "LOCALAPPDATA")))
+                   (and (getenv "APPDATA")
+                        (expand-file-name "npm/node_modules/@vue/typescript-plugin" (getenv "APPDATA")))))))
+      (cl-find-if #'file-directory-p candidates)))
+
+  ;; Vue 3 (Volar / @vue/language-server 2.x) 独立模式直连 Eglot：
+  ;; 单 LSP 进程同时提供 <template>、<script setup lang="ts">、<style> 补全、类型检查与跳转定义
+  (add-to-list 'eglot-server-programs
+               `(vue-mode .
+                 ,(lambda (&rest _)
+                    (let ((vls-cmd (if (eq system-type 'windows-nt)
+                                       (or (executable-find "vue-language-server.cmd")
+                                           (executable-find "vue-language-server")
+                                           "vue-language-server")
+                                     (or (executable-find "vue-language-server")
+                                         "vue-language-server")))
+                          (tsdk (my/find-typescript-tsdk)))
+                    `(,vls-cmd "--stdio"
+                      :initializationOptions
+                      (:vue (:hybridMode :json-false)
+                       ,@(when tsdk `(:typescript (:tsdk ,tsdk)))))))))
+
+  ;; TypeScript / JavaScript LSP：自动挂载 @vue/typescript-plugin 以支持在 .ts/.js 中导入与推导 .vue 组件
+  (add-to-list 'eglot-server-programs
+               `((js-mode js-ts-mode typescript-ts-mode tsx-ts-mode) .
+                 ,(lambda (&rest _)
+                    (let ((ts-cmd (if (eq system-type 'windows-nt)
+                                      (or (executable-find "typescript-language-server.cmd")
+                                          (executable-find "typescript-language-server")
+                                          "typescript-language-server")
+                                    (or (executable-find "typescript-language-server")
+                                        "typescript-language-server")))
+                          (vue-plugin (my/find-vue-typescript-plugin)))
+                      (if vue-plugin
+                          `(,ts-cmd "--stdio"
+                            :initializationOptions
+                            (:plugins [(:name "@vue/typescript-plugin"
+                                        :location ,vue-plugin
+                                        :languages ["vue"])]))
+                        `(,ts-cmd "--stdio"))))))
+
   ;; 全局 LSP 工作区参数 (参考 Eclipse 与 VS Code Java 最佳实践)
   (setq-default eglot-workspace-configuration
                 '((:pyright . (:python (:analysis (:completeFunctionParens t))))
                   (:java . (:autobuild (:enabled t)
-                                       :maxConcurrentBuilds 1
-                                       :edit (:validateAllOpenBuffersOnChanges t)
+                                       :maxConcurrentBuilds 4
+                                       :edit (:validateAllOpenBuffersOnChanges :json-false)
                                        :import (:resourceFilters ["node_modules" "\\.git" "build" "bin" "target" "dist" ".gradle" ".metadata" ".settings" ".project" ".classpath"]
-                                                                 :maven (:offline (:enabled :json-false) :downloadSources t :downloadJavadocs t)
-                                                                 :gradle (:offline (:enabled :json-false) :downloadSources t :downloadJavadocs t))
+                                                                 :maven (:offline (:enabled :json-false) :downloadSources t :downloadJavadocs :json-false)
+                                                                 :gradle (:offline (:enabled :json-false) :downloadSources t :downloadJavadocs :json-false))
                                        :configuration (:updateBuildConfiguration "automatic")
                                        :referencesCodeLens (:enabled :json-false)
                                        :implementationsCodeLens (:enabled :json-false)
@@ -550,6 +794,10 @@
   (setf (alist-get 'python-base-mode apheleia-mode-alist) '(isort black))
   (setf (alist-get 'python-mode apheleia-mode-alist) '(isort black))
   (setf (alist-get 'python-ts-mode apheleia-mode-alist) '(isort black))
+  ;; 配置 Vue SFC 格式化规则 (Prettier)
+  (setf (alist-get 'prettier-vue apheleia-formatters)
+        '("apheleia-npx" "prettier" "--stdin-filepath" filepath "--parser=vue"))
+  (setf (alist-get 'vue-mode apheleia-mode-alist) 'prettier-vue)
   ;; 模板文件 (.tmpl / .tmp) 禁用外部 CLI 格式化工具 (如 stylua)，防止解析 {{ }} 报错
   (add-to-list 'apheleia-inhibit-functions
                (lambda ()
@@ -607,6 +855,9 @@
          (string-match-p "\\.\\(tmp\\|tmpl\\)\\'" buffer-file-name))
     (my/indent-template-region (point-min) (point-max))
     (message "模板文件：已跳过 {{ }} 行并完成智能缩进"))
+   ((and (derived-mode-p 'vue-mode)
+         (fboundp 'apheleia-format-buffer))
+    (call-interactively #'apheleia-format-buffer))
    ((and (bound-and-true-p eglot--managed-mode)
          (fboundp 'eglot-server-capable)
          (eglot-server-capable :formattingProvider))
@@ -649,6 +900,47 @@
 ;; ---------------------------------------------------------------------------
 ;; 5. 常见语言 Major Modes
 ;; ---------------------------------------------------------------------------
+
+;; Vue SFC 与 Web 模板支持 (基于 web-mode 派生独立 vue-mode，完美兼容 Eglot 与 Apheleia)
+(use-package web-mode
+  :ensure t
+  :defer t
+  :custom
+  (web-mode-markup-indent-offset 2)
+  (web-mode-css-indent-offset 2)
+  (web-mode-code-indent-offset 2)
+  (web-mode-script-padding 0)
+  (web-mode-style-padding 0)
+  (web-mode-block-padding 0)
+  (web-mode-enable-auto-closing t)
+  (web-mode-enable-auto-pairing t)
+  (web-mode-enable-auto-indentation nil)
+  (web-mode-enable-css-colorization t)
+  (web-mode-enable-current-element-highlight t)
+  :config
+  (define-derived-mode vue-mode web-mode "Vue"
+    "Major mode for editing Vue Single File Components (.vue)."
+    ;; 禁用局部 electric-pair-mode，避免与 web-mode 自带配对冲突导致双倍括号/引号
+    (electric-pair-local-mode -1)))
+
+(defun my/vue-mode-loader ()
+  "按需加载 `web-mode' 并进入 `vue-mode'."
+  (require 'web-mode)
+  (vue-mode))
+
+(add-to-list 'auto-mode-alist '("\\.vue\\'" . my/vue-mode-loader))
+;; 补齐现代前端/Vue 项目常见扩展名（防止退回 fundamental-mode 导致无高亮、无法注释）
+(add-to-list 'auto-mode-alist '("\\.[mc]ts\\'" . typescript-ts-mode))
+(add-to-list 'auto-mode-alist '("\\.[mc]js\\'" . js-ts-mode))
+(add-to-list 'auto-mode-alist '("\\.jsonc\\'" . js-ts-mode))
+(add-to-list 'auto-mode-alist '("/\\.env\\(?:\\..*\\)?\\'" . conf-unix-mode))
+
+;; 前端语言标准 2 空格缩进 (不干扰全局 tab-width 4)
+(setq js-indent-level 2
+      typescript-ts-mode-indent-offset 2
+      css-indent-offset 2
+      json-ts-mode-indent-offset 2)
+
 (use-package markdown-mode
   :mode (("README\\.md\\'" . gfm-mode)
          ("\\.md\\'" . markdown-mode)

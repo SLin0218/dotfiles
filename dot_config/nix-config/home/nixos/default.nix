@@ -26,6 +26,8 @@
     wechat
     antigravity-fhs
     google-antigravity-cli
+    qoder-cli-cn
+    qoder-cn
 
     jadx
     frida-tools

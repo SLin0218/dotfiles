@@ -98,9 +98,6 @@
       EDITOR = "nvim";
       TERM = "xterm-256color";
       COLORTERM = "truecolor";
-      GDK_SCALE = "2";
-      GDK_DPI_SCALE = "1.0";
-      QT_SCALE_FACTOR = "2";
       GTK_THEME = "catppuccin-mocha-lavender-standard:dark";
       # GTK_IM_MODULE 不在 Wayland 环境下设置，让 GTK 应用原生走 Wayland text-input-v3 以统一 Fcitx5 皮肤
       QT_IM_MODULE = "fcitx";
@@ -108,6 +105,11 @@
       _JAVA_AWT_WM_NONREPARENTING = "1";
       LC_CTYPE = "zh_CN.UTF-8";
     };
+
+    # 限制 WSL2 下 systemd-udevd 的 worker 数量，避免默认按高核数常驻数十个 udev-worker 占用内存
+    etc."udev/udev.conf".text = ''
+      children_max=4
+    '';
   };
 
   virtualisation = {

@@ -172,9 +172,9 @@
   ;; 挂载底层格式化 Advice，动态注入最优先级的 Commit Face
   (advice-add 'magit-blame--format-string-1 :around #'my/magit-blame-format-string-1)
 
-  ;; 配合 Magit 操作（切分支、commit、merge 等）即时刷新对应仓库下 buffer 的 VC 状态与 modeline 分支
+  ;; 配合 Magit 操作（切分支、commit、merge、stage、discard 等）即时刷新对应仓库下 buffer 的 VC 状态与 diff-hl 高亮
   (defun slin/magit-update-vc-state ()
-    "Update VC state for file buffers belonging to current Magit repository."
+    "Update VC state and diff-hl highlights for file buffers in current Magit repo."
     (when-let* ((root (magit-toplevel)))
       (dolist (buf (buffer-list))
         (let ((file (buffer-file-name buf)))
@@ -182,7 +182,11 @@
                      (not (file-remote-p file))
                      (file-in-directory-p file root))
             (with-current-buffer buf
-              (vc-refresh-state)))))))
+              (vc-refresh-state)
+              (when (bound-and-true-p diff-hl-mode)
+                (when (fboundp 'slin/diff-hl--git-stamp)
+                  (setq slin/diff-hl-git-stamp (slin/diff-hl--git-stamp file)))
+                (diff-hl-update))))))))
   (add-hook 'magit-post-refresh-hook #'slin/magit-update-vc-state))
 
 ;; =============================================================================
@@ -465,11 +469,94 @@
 (global-auto-revert-mode 1)
 
 (use-package diff-hl
-  :hook ((prog-mode text-mode dired-mode) . diff-hl-mode)
+  :hook (((prog-mode text-mode conf-mode) . diff-hl-mode)
+         (dired-mode . diff-hl-dired-mode))
   :config
-  (add-hook 'magit-pre-refresh-hook #'diff-hl-magit-pre-refresh)
+  (require 'cl-lib)
+  (defvar-local slin/diff-hl-git-stamp nil
+    "Cached mtime/size stamp of Git metadata files for current buffer.")
+  (defvar slin/diff-hl-sync-timer nil
+    "Debounced idle timer for syncing diff-hl after external Git operations.")
+
+  (defun slin/diff-hl--git-dir (file)
+    "Return the .git directory path for FILE, supporting worktrees."
+    (when-let* ((root (locate-dominating-file file ".git"))
+                (dot-git (expand-file-name ".git" root)))
+      (cond
+       ((file-directory-p dot-git) dot-git)
+       ((file-regular-p dot-git)
+        (with-temp-buffer
+          (insert-file-contents dot-git nil 0 512)
+          (when (re-search-forward "^gitdir:[ \t]*\\(.+\\)$" nil t)
+            (expand-file-name (match-string 1) root)))))))
+
+  (defun slin/diff-hl--git-stamp (file)
+    "Return lightweight stat stamp of Git index/HEAD/logs for FILE."
+    (when-let* ((git-dir (slin/diff-hl--git-dir file)))
+      (mapcar (lambda (rel)
+                (when-let* ((attrs (file-attributes (expand-file-name rel git-dir))))
+                  (cons (file-attribute-modification-time attrs)
+                        (file-attribute-size attrs))))
+              '("index" "HEAD" "logs/HEAD"))))
+
+  (defun slin/diff-hl-init-git-stamp ()
+    "Initialize Git metadata stamp when `diff-hl-mode' is enabled."
+    (when (and buffer-file-name (not (file-remote-p buffer-file-name)))
+      (setq slin/diff-hl-git-stamp (slin/diff-hl--git-stamp buffer-file-name))))
+
+  (defun slin/diff-hl-sync-buffer (&optional force)
+    "Refresh VC state and diff-hl if external Git metadata changed."
+    (when (and (bound-and-true-p diff-hl-mode)
+               buffer-file-name
+               (not (file-remote-p buffer-file-name)))
+      (let ((stamp (slin/diff-hl--git-stamp buffer-file-name)))
+        (when (and stamp (or force (not (equal stamp slin/diff-hl-git-stamp))))
+          (setq slin/diff-hl-git-stamp stamp)
+          (vc-refresh-state)
+          (diff-hl-update)))))
+
+  (defun slin/diff-hl-sync-visible-buffers ()
+    "Sync diff-hl for all visible local buffers whose Git metadata changed."
+    (setq slin/diff-hl-sync-timer nil)
+    (let (seen)
+      (dolist (win (window-list nil 'no-minibuf))
+        (let ((buf (window-buffer win)))
+          (unless (memq buf seen)
+            (push buf seen)
+            (when (buffer-live-p buf)
+              (with-current-buffer buf
+                (slin/diff-hl-sync-buffer))))))))
+
+  (defun slin/diff-hl-schedule-sync (&rest _)
+    "Schedule a debounced diff-hl sync for visible buffers."
+    (when (timerp slin/diff-hl-sync-timer)
+      (cancel-timer slin/diff-hl-sync-timer))
+    (setq slin/diff-hl-sync-timer
+          (run-with-idle-timer 0.1 nil #'slin/diff-hl-sync-visible-buffers)))
+
+  (defun slin/diff-hl-on-focus-change ()
+    "Sync visible buffers when any Emacs frame regains focus."
+    (when (cl-some #'frame-focus-state (frame-list))
+      (slin/diff-hl-schedule-sync)))
+
+  (defun slin/diff-hl-refresh-after-revert ()
+    "Refresh VC state and diff-hl overlays after a buffer is reverted."
+    (when (and buffer-file-name
+               (not (file-remote-p buffer-file-name))
+               (vc-backend buffer-file-name))
+      (setq slin/diff-hl-git-stamp (slin/diff-hl--git-stamp buffer-file-name))
+      (vc-refresh-state)
+      (when (bound-and-true-p diff-hl-mode)
+        (diff-hl-update-once))))
+
+  (add-hook 'diff-hl-mode-on-hook #'slin/diff-hl-init-git-stamp)
+  (add-hook 'after-revert-hook #'slin/diff-hl-refresh-after-revert)
+  (add-hook 'window-buffer-change-functions #'slin/diff-hl-schedule-sync)
+  (add-hook 'window-selection-change-functions #'slin/diff-hl-schedule-sync)
+  (add-function :after after-focus-change-function #'slin/diff-hl-on-focus-change)
   (add-hook 'magit-post-refresh-hook #'diff-hl-magit-post-refresh)
-  (diff-hl-margin-mode))
+  (diff-hl-flydiff-mode 1)
+  (diff-hl-margin-mode 1))
 
 ;; 光标处同名符号高亮
 (use-package symbol-overlay

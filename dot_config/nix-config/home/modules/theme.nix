@@ -61,18 +61,11 @@
     x11.enable = true;
   };
 
-  xdg.configFile."dconf/user" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-    source = pkgs.runCommand "dconf-user" {
-      nativeBuildInputs = [ pkgs.dconf ];
-    } ''
-      mkdir -p dconf.d
-      cat << 'EOF' > dconf.d/00-theme
-      [org/gnome/desktop/interface]
-      color-scheme='prefer-dark'
-      gtk-theme='catppuccin-mocha-lavender-standard'
-      EOF
-      dconf compile $out dconf.d
-    '';
+  dconf.settings = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    "org/gnome/desktop/interface" = {
+      color-scheme = "prefer-dark";
+      gtk-theme = "catppuccin-mocha-lavender-standard";
+    };
   };
 
   home.sessionVariables = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {

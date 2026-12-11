@@ -10,7 +10,6 @@
     ../modules/lang.nix
   ];
 
-  dconf.enable = false;
   programs.brave = {
     enable = true;
 
@@ -28,8 +27,12 @@
       zip
       unzip
       wl-clipboard
+      xclip
       tproxy
+      antigravity-fhs
       google-antigravity-cli
+      qoder-cli-cn
+      qoder-cn
       qqmusic
     ];
   };
@@ -54,6 +57,25 @@
     };
     Install = {
       WantedBy = lib.mkForce [ "default.target" ];
+    };
+  };
+
+  # WSL 没有 PAM 登录流程，gnome-keyring 不会自动启动/解锁；而 Qoder 等
+  # Chromium/Electron 应用依赖 org.freedesktop.secrets 持久化登录凭证。
+  # 这里以空密码创建并解锁 login keyring，随用户会话自启动。
+  systemd.user.services.gnome-keyring = {
+    Unit = {
+      Description = "GNOME Keyring daemon (secrets)";
+    };
+    Service = {
+      Type = "simple";
+      ExecStart = pkgs.writeShellScript "gnome-keyring-daemon-start" ''
+        printf '\n' | exec ${pkgs.gnome-keyring}/bin/gnome-keyring-daemon --foreground --unlock --replace --components=secrets
+      '';
+      Restart = "on-failure";
+    };
+    Install = {
+      WantedBy = [ "default.target" ];
     };
   };
 

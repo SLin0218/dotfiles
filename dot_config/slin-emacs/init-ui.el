@@ -102,269 +102,126 @@
     (setq catppuccin-flavor 'mocha)
     (load-theme 'catppuccin :no-confirm)))
 
-(defun slin/workspace-scratch-buffer ()
-  "为当前工作区/Tab 创建并返回专属的 Scratch Buffer。"
-  (let* ((tab (tab-bar--current-tab))
-         (tab-name (alist-get 'name tab))
-         (buf-name (if (or (null tab-name)
-                           (string= tab-name "Default")
-                           (string= tab-name "*scratch*"))
-                       (generate-new-buffer-name "*scratch*")
-                     (format "*scratch (%s)*" tab-name)))
-         (buf (get-buffer-create buf-name)))
-    (with-current-buffer buf
-      (unless (derived-mode-p 'emacs-lisp-mode)
-        (emacs-lisp-mode)))
-    buf))
+;; ---------------------------------------------------------------------------
+;; IDEA 风格顶栏文件标签页 (内置 tab-line，仅显示已打开的文件 Buffer，顺序稳定)
+;; ---------------------------------------------------------------------------
+(tab-bar-mode -1)
 
-;; 顶栏标签页 (Tab-bar 顶栏工作区/窗口布局管理，参考 doom-modeline 设计风格与 Catppuccin 色彩)
-(use-package tab-bar
-  :hook (after-init . tab-bar-mode)
+(use-package tab-line
+  :ensure nil
+  :hook (after-init . global-tab-line-mode)
   :custom
-  (tab-bar-show t)                      ; 始终显示标签栏
-  (tab-bar-new-tab-choice #'slin/workspace-scratch-buffer)  ; 新建标签页默认打开当前工作区专属 scratch
-  (tab-bar-close-button-show t)         ; 保留原生关闭按钮
-  (tab-bar-new-button-show t)           ; 保留原生新建按钮
-  (tab-bar-separator "")                ; 移除原生 "|" 分隔符
-  (tab-bar-auto-width t)                ; 自动弹性均匀分配宽度并右对齐关闭按钮
-  (tab-bar-auto-width-min '((120) 14))  ; 最小宽度，防止过窄
-  (tab-bar-auto-width-max '((220) 24))  ; 最大宽度，保持紧凑美观
-  (tab-bar-format '(tab-bar-format-tabs tab-bar-separator tab-bar-format-add-tab)) ; 纯粹标签列表与添加按钮
+  (tab-line-new-button-show nil)        ; IDEA 风格不显示 "+" 按钮
+  (tab-line-close-button-show t)        ; 显示关闭按钮
+  (tab-line-separator "")               ; 去掉默认竖线分隔符
+  (tab-line-exclude-modes
+   '(treemacs-mode completion-list-mode helpful-mode help-mode
+     messages-buffer-mode special-mode magit-mode magit-status-mode
+     vterm-mode eshell-mode compilation-mode dape-repl-mode))
   :config
-  ;; 关闭按钮定义（保留 close-tab 属性并带对称内边距，确保 auto-width 识别末尾属性以实现右对齐）
-  (setq tab-bar-close-button (propertize " x " 'close-tab t :help "Click to close tab"))
+  (setq tab-line-close-button
+        (propertize " × "
+                    'keymap tab-line-tab-close-map
+                    'mouse-face 'tab-line-close-highlight
+                    'help-echo "Click to close file"))
 
-  ;; 每个 Tab 最小字符宽度，确保短文件名时关闭按钮依然稳定右对齐
-  (defvar slin/tab-bar-tab-min-width 18
-    "Minimum character width for each tab.")
-
-  ;; 兼容 Emacs 30 及以下版本 (tab-bar-tab-highlight 是 Emacs 31+ 新增的内置 Face)
-  (unless (facep 'tab-bar-tab-highlight)
-    (defface tab-bar-tab-highlight
-      '((t :inherit highlight))
-      "Face for mouse hover highlight in tab-bar."
-      :group 'tab-bar))
-
-  ;; 新建按钮悬停高亮
-  (setq tab-bar-new-button (propertize " + "
-                                       'mouse-face 'tab-bar-tab-highlight
-                                       'help-echo "New tab"))
-
-  ;; 定义未保存指示图标专用 Face
-  (defface slin/tab-bar-modified-face
+  (defface slin/tab-line-modified-face
     '((t :weight bold))
-    "Face for modified buffer indicator in tab-bar."
+    "Face for modified file indicator in tab-line."
     :group 'slin)
 
-  ;; 获取 Tab 对应 Buffer 图标 (优先 nerd-icons，降级 all-the-icons)
-  (defun slin/tab-bar-buffer-icon (buffer)
-    "Return formatted file icon string for BUFFER."
+  ;; 维护稳定的文件 Tab 打开顺序（切换文件时不乱跳，新打开的文件追加到右侧）
+  (defvar slin/tab-line-buffer-order nil
+    "Ordered list of opened file buffers for stable IDEA-like tab-line display.")
+
+  (defun slin/tab-line-file-buffer-p (buf)
+    "判断 BUF 是否为应显示在文件标签栏中的已打开文件 Buffer。"
+    (and (buffer-live-p buf)
+         (buffer-file-name buf)
+         (not (string-prefix-p " " (buffer-name buf)))))
+
+  (defun slin/tab-line-tabs ()
+    "返回按打开顺序排列的文件 Buffer 列表。"
+    ;; 清理已关闭的 buffer
+    (setq slin/tab-line-buffer-order
+          (cl-remove-if-not #'slin/tab-line-file-buffer-p slin/tab-line-buffer-order))
+    ;; 将新打开的文件 buffer 追加到末尾
+    (dolist (buf (reverse (buffer-list)))
+      (when (and (slin/tab-line-file-buffer-p buf)
+                 (not (memq buf slin/tab-line-buffer-order)))
+        (setq slin/tab-line-buffer-order
+              (append slin/tab-line-buffer-order (list buf)))))
+    ;; 若当前 buffer 是文件但尚未收录，确保包含；若无任何文件则返回当前 buffer
+    (let ((cur (current-buffer)))
+      (cond
+       (slin/tab-line-buffer-order
+        (if (and (slin/tab-line-file-buffer-p cur)
+                 (not (memq cur slin/tab-line-buffer-order)))
+            (append slin/tab-line-buffer-order (list cur))
+          slin/tab-line-buffer-order))
+       (t (list cur)))))
+
+  (setq tab-line-tabs-function #'slin/tab-line-tabs)
+
+  ;; 点击 Tab 关闭按钮直接关闭该文件 Buffer（与 IDEA 行为一致）
+  (defun slin/tab-line-close-tab (event)
+    "Close the file buffer corresponding to the clicked tab."
+    (interactive "e")
+    (let* ((posnp (event-start event))
+           (window (posn-window posnp))
+           (buffer (get-pos-property 1 'tab (car (posn-string posnp)))))
+      (with-selected-window window
+        (when (buffer-live-p buffer)
+          (kill-buffer buffer)))))
+  (define-key tab-line-tab-close-map [tab-line mouse-1] #'slin/tab-line-close-tab)
+
+  ;; 关闭除当前文件外的所有其他文件 Tab（类似 IDEA Close Other Tabs）
+  (defun slin/kill-other-file-buffers ()
+    "Close all opened file buffers except the current buffer."
+    (interactive)
+    (let ((cur (current-buffer)))
+      (dolist (buf (buffer-list))
+        (when (and (not (eq buf cur))
+                   (slin/tab-line-file-buffer-p buf))
+          (kill-buffer buf)))))
+
+  ;; 关闭所有未修改的文件 Tab（类似 IDEA CloseAllUnmodifiedEditors / <leader>cu）
+  (defun slin/kill-unmodified-file-buffers ()
+    "Close all unmodified opened file buffers."
+    (interactive)
+    (dolist (buf (buffer-list))
+      (when (and (slin/tab-line-file-buffer-p buf)
+                 (not (buffer-modified-p buf)))
+        (kill-buffer buf))))
+
+  ;; 获取文件图标（优先 nerd-icons，降级 all-the-icons）
+  (defun slin/tab-line-buffer-icon (buffer)
     (let ((icon-str
            (cond
             ((and (fboundp 'nerd-icons-icon-for-buffer) (bufferp buffer) (buffer-live-p buffer))
-             (with-current-buffer buffer
-               (nerd-icons-icon-for-buffer)))
+             (with-current-buffer buffer (nerd-icons-icon-for-buffer)))
             ((and (fboundp 'all-the-icons-icon-for-buffer) (bufferp buffer) (buffer-live-p buffer))
-             (with-current-buffer buffer
-               (all-the-icons-icon-for-buffer)))
+             (with-current-buffer buffer (all-the-icons-icon-for-buffer)))
             (t nil))))
       (if (and icon-str (stringp icon-str))
           (concat icon-str " ")
         "")))
 
-  (defvar slin/tab-bar--in-tab-name nil
-    "Internal flag to avoid recursive calls in `slin/tab-bar-tab-name'.")
+  ;; 格式化单个文件 Tab：图标 + 文件名 + 未保存指示点
+  (defun slin/tab-line-tab-name (buffer &optional _buffers)
+    (let* ((icon (slin/tab-line-buffer-icon buffer))
+           (name (buffer-name buffer))
+           (modified (and (buffer-file-name buffer) (buffer-modified-p buffer)))
+           (mod-str (if modified
+                        (propertize " ●" 'face 'slin/tab-line-modified-face)
+                      "")))
+      (format " %s%s%s " icon name mod-str)))
 
-  ;; 获取 Buffer 真实所属的项目（严格排除 *scratch* 等未关联实际文件的辅助/临时 Buffer）
-  (defun slin/buffer-project (&optional buffer)
-    "Return project for BUFFER if BUFFER genuinely belongs to a project.
-Buffers without an actual file on disk (like *scratch*, *Messages*, *Help*)
-do not establish a project on their own."
-    (let ((buf (or buffer (current-buffer))))
-      (when (and buf (buffer-live-p buf))
-        (with-current-buffer buf
-          (cond
-           ;; 1. 实际访问磁盘文件的 Buffer
-           (buffer-file-name
-            (project-current nil (file-name-directory buffer-file-name)))
-           ;; 2. Dired 目录树 Buffer
-           ((derived-mode-p 'dired-mode)
-            (let ((dir (or (and (boundp 'dired-directory)
-                                (if (consp dired-directory) (car dired-directory) dired-directory))
-                           default-directory)))
-              (when (and dir (file-directory-p dir))
-                (project-current nil dir))))
-           ;; 3. 访问 Git 仓库的 Magit Buffer
-           ((and (derived-mode-p 'magit-mode 'magit-status-mode)
-                 default-directory)
-            (project-current nil default-directory))
-           ;; 4. 其他临时或辅助 Buffer（如 *scratch* 等）不作为项目判断依据
-           (t nil))))))
+  (setq tab-line-tab-name-function #'slin/tab-line-tab-name)
 
-  ;; 确保 Tab 名称在当前 Frame 中全局唯一，杜绝重复与复用冲突
-  (defun slin/tab-bar-unique-tab-name (base-name other-names)
-    "Return BASE-NAME, or BASE-NAME<N> if BASE-NAME collides with OTHER-NAMES."
-    (if (not (member base-name other-names))
-        base-name
-      (let ((counter 2)
-            (new-name (format "%s<2>" base-name)))
-        (while (member new-name other-names)
-          (setq counter (1+ counter)
-                new-name (format "%s<%d>" base-name counter)))
-        new-name)))
-
-  (defvar slin/tab-bar--current-tab-template nil
-    "Holds TAB template when `tab-bar--current-tab-make' is running.")
-
-  ;; 监控 tab-bar--current-tab-make：捕获当前正在构建/切换的目标 Tab 模板，区分全新创建与标签切换
-  (advice-add 'tab-bar--current-tab-make :around
-              (lambda (orig-fn &optional tab)
-                (let ((slin/tab-bar--current-tab-template tab))
-                  (funcall orig-fn tab))))
-
-  ;; 获取 Clutch 数据库 Buffer 对应的配置名称
-  (defun slin/clutch-buffer-connection-name (&optional buffer)
-    "如果 BUFFER 属于 Clutch 数据库会话，返回其配置名称（例如 tw-dev-yg、pg-dev-rx-plm）。"
-    (let ((buf (or buffer (current-buffer))))
-      (when (and buf (buffer-live-p buf))
-        (with-current-buffer buf
-          (or
-           ;; 1. 从 buffer 局部变量 clutch--console-name 获取
-           (and (boundp 'clutch--console-name)
-                (stringp clutch--console-name)
-                clutch--console-name)
-           ;; 2. 从 buffer 名称正则提取：*clutch: <name>*
-           (let ((bname (buffer-name buf)))
-             (when (string-match "\\`\\*clutch: \\([^*]+\\)\\*" bname)
-               (match-string 1 bname)))
-           ;; 3. 从连接参数中逆查或提取配置名
-           (when (bound-and-true-p clutch--connection-params)
-             (or (cl-loop for (name . p) in (bound-and-true-p clutch-connection-alist)
-                          when (or (equal p clutch--connection-params)
-                                   (and (plist-get p :profile-entry)
-                                        (equal (plist-get p :profile-entry)
-                                               (plist-get clutch--connection-params :profile-entry))))
-                          return name)
-                 (plist-get clutch--connection-params :profile-entry)
-                 (plist-get clutch--connection-params :pass-entry))))))))
-
-  (defun slin/tab-clutch-name ()
-    "如果当前 Tab 包含 Clutch 数据库会话，返回其连接配置名称。"
-    (or (slin/clutch-buffer-connection-name (current-buffer))
-        (cl-some (lambda (w)
-                   (slin/clutch-buffer-connection-name (window-buffer w)))
-                 (window-list))))
-
-  ;; 自动保持 Tab 名称与当前关联的项目名称一致；未关联项目时使用当前 Buffer 名；杜绝复用既有 Tab 名
-  (defun slin/tab-bar-tab-name ()
-    "Return unique project name if current tab belongs to a project,
-otherwise fall back to unique buffer name."
-    (if slin/tab-bar--in-tab-name
-        (tab-bar-tab-name-current)
-      (let* ((slin/tab-bar--in-tab-name t)
-             (raw-tabs (or (frame-parameter nil 'tabs) (tab-bar-tabs)))
-             (cur-tab (or (assq 'current-tab raw-tabs)
-                          slin/tab-bar--current-tab-template))
-             ;; 排除当前 Tab 以及正在切换的目标 Tab 模板，确保比较时只有真正的外部 Tab，杜绝自身与自身同名冲突
-             (other-tabs (remq cur-tab (if slin/tab-bar--current-tab-template
-                                           (remq slin/tab-bar--current-tab-template raw-tabs)
-                                         raw-tabs)))
-             (other-names (delq nil (mapcar (lambda (tab) (alist-get 'name tab)) other-tabs)))
-             ;; 判断是否为新建标签页：未加入 tabs 且无历史窗口配置 (ws)
-             (is-new-tab (and (null (assq 'current-tab raw-tabs))
-                              (or (null slin/tab-bar--current-tab-template)
-                                  (not (alist-get 'ws slin/tab-bar--current-tab-template))))))
-        (if is-new-tab
-            ;; 全新创建标签页：严格依据新建目标 buffer 命名（如 *scratch*），杜绝套用前一标签页的任何残留项目
-            (slin/tab-bar-unique-tab-name (tab-bar-tab-name-current) other-names)
-          ;; 既有标签页：依据当前窗口及焦点实际所属项目或 Clutch 数据库会话命名
-          (let* ((clutch-name (slin/tab-clutch-name))
-                 (project (unless clutch-name
-                            (or (slin/buffer-project (current-buffer))
-                                (cl-some (lambda (w)
-                                           (slin/buffer-project (window-buffer w)))
-                                         (window-list)))))
-                 (proj-name (or clutch-name (when project (project-name project))))
-                 (base-name
-                  (cond
-                   ;; 1. 当前窗口明确处于项目或 Clutch 数据库会话中：更新并持久化绑定该名称
-                   (proj-name
-                    (when (and cur-tab (listp cur-tab))
-                      (setf (alist-get 'project-name (cdr cur-tab)) proj-name))
-                    proj-name)
-                   ;; 2. 全屏临时辅助窗口（如 *Help*、*compilation*），若此前已绑定过项目则维持该项目名
-                   ((and cur-tab
-                         (alist-get 'project-name (cdr cur-tab))
-                         (let ((buf (current-buffer)))
-                           (and buf (or (not (buffer-file-name buf))
-                                        (derived-mode-p 'special-mode 'help-mode 'compilation-mode)))))
-                    (alist-get 'project-name (cdr cur-tab)))
-                   ;; 3. 访问非项目文件或工作区：清除原项目记录，恢复当前 Buffer 名
-                   (t
-                    (when (and cur-tab (listp cur-tab))
-                      (setf (alist-get 'project-name (cdr cur-tab)) nil))
-                    (tab-bar-tab-name-current)))))
-            (slin/tab-bar-unique-tab-name base-name other-names))))))
-
-  (setq tab-bar-tab-name-function #'slin/tab-bar-tab-name)
-
-  ;; 格式化 Tab 项：内边距、文件图标、未保存指示器与关闭按钮右对齐 (doom-modeline 风格)
-  (defun slin/tab-bar-tab-name-format (tab _i)
-    "Format TAB in doom-modeline style with icon, modified indicator and right-aligned close button."
-    (let* ((current-p (eq (car tab) 'current-tab))
-           (tab-name (alist-get 'name tab))
-           (buf (if current-p
-                    (current-buffer)
-                  (let ((candidate (get-buffer tab-name)))
-                    (if (and candidate (buffer-live-p candidate))
-                        candidate
-                      (let ((bl (alist-get 'wc-bl tab)))
-                        (when (and (listp bl) (buffer-live-p (car bl)))
-                          (car bl)))))))
-           (is-project (or (alist-get 'project-name (cdr tab))
-                           (and buf (slin/buffer-project buf))
-                           (let ((base-name (replace-regexp-in-string "<[0-9]+>\\'" "" tab-name)))
-                             (and (fboundp 'project-known-project-roots)
-                                  (member (file-name-as-directory (expand-file-name base-name default-directory))
-                                          (project-known-project-roots))))))
-           (icon (or (let ((ic (slin/tab-bar-buffer-icon buf)))
-                       (and (not (string-empty-p ic)) ic))
-                     (if (and is-project (fboundp 'nerd-icons-octicon))
-                         (concat (nerd-icons-octicon "nf-oct-repo") " ")
-                       "")))
-           (modified (or (and buf (buffer-file-name buf) (buffer-modified-p buf))
-                         (let ((bl (alist-get 'wc-bl tab)))
-                           (and (listp bl)
-                                (cl-some (lambda (b) (and (buffer-live-p b) (buffer-file-name b) (buffer-modified-p b))) bl)))))
-           (face (if current-p 'tab-bar-tab 'tab-bar-tab-inactive))
-           (label (format " %s%s" icon tab-name))
-           (mod-icon (if modified
-                         (propertize " \ueeb1"
-                                     'face (list 'slin/tab-bar-modified-face face))
-                       ""))
-           (left (concat label mod-icon))
-           (close-btn
-            (if (and tab-bar-close-button-show
-                     (not (eq tab-bar-close-button-show
-                              (if current-p 'non-selected 'selected)))
-                     tab-bar-close-button)
-                tab-bar-close-button
-              " "))
-           (close-len (length close-btn))
-           (curr-len (+ (string-width left) close-len))
-           (pad-len (max 1 (- slin/tab-bar-tab-min-width curr-len)))
-           (pad (make-string pad-len ?\s))
-           (full-str (concat left pad close-btn)))
-      ;; 统一为整个标签（包含空白填充与关闭按钮）应用背景与字体 Face，杜绝色块脱节
-      (add-face-text-property 0 (length full-str) face t full-str)
-      (add-text-properties 0 (length full-str) '(mouse-face tab-bar-tab-highlight) full-str)
-      full-str))
-
-  (setq tab-bar-tab-name-format-function #'slin/tab-bar-tab-name-format)
-
-  ;; Catppuccin 色彩配置与 Faces 绑定 (高度与状态栏 mode-line 统一)
-  (defun slin/setup-tab-bar-faces ()
-    "Setup tab-bar faces matching doom-modeline style and Catppuccin palette."
+  ;; Catppuccin Mocha 色彩美化
+  (defun slin/setup-tab-line-faces ()
+    "Style tab-line with Catppuccin palette matching IDEA editor tabs."
     (when (featurep 'catppuccin-theme)
       (let* ((bg-base     (catppuccin-color 'base))
              (bg-mantle   (catppuccin-color 'mantle))
@@ -373,141 +230,273 @@ otherwise fall back to unique buffer name."
              (active-fg   (catppuccin-color 'mauve))
              (inactive-fg (catppuccin-color 'subtext0))
              (modified-fg (catppuccin-color 'yellow))
-             (sep-color   bg-surface0)
-             (box-spec    `(:line-width (1 . 1) :color ,sep-color :style flat-button))
-             ;; 恢复原本高度：通过 :height 1.15 自然撑高，与原 init-tab 设计保持一致
-             (tab-height  1.15))
-
-        ;; 整个 Tab-bar 顶栏背景底色（mantle 底色 + 下划线，高度通过 :height 1.15 自然撑高）
-        (set-face-attribute 'tab-bar nil
+             (text-fg     (catppuccin-color 'text))
+             (box-spec    `(:line-width (1 . 1) :color ,bg-surface0 :style flat-button)))
+        (set-face-attribute 'tab-line nil
                             :background bg-mantle
                             :foreground inactive-fg
-                            :height tab-height
-                            :underline (list :color sep-color :style 'line :position t)
+                            :height 1.05
+                            :box nil)
+        (set-face-attribute 'tab-line-tab nil
+                            :background bg-mantle
+                            :foreground inactive-fg
                             :box box-spec)
-
-        ;; 当前选中 Tab：微高亮底色 (base)、mauve 强调文字，底部彩色下划线
-        (set-face-attribute 'tab-bar-tab nil
+        (set-face-attribute 'tab-line-tab-current nil
                             :background bg-base
                             :foreground active-fg
                             :weight 'bold
                             :underline (list :color active-fg :style 'line :position t)
                             :box box-spec)
-
-        ;; 非活动 Tab：沉浸于 mantle 背景，subtext0 柔和文字
-        (set-face-attribute 'tab-bar-tab-inactive nil
+        (set-face-attribute 'tab-line-tab-inactive nil
                             :background bg-mantle
                             :foreground inactive-fg
                             :weight 'normal
                             :box box-spec)
-
-        ;; 鼠标悬浮预览 (Hover)
-        (when (facep 'tab-bar-tab-highlight)
-          (set-face-attribute 'tab-bar-tab-highlight nil
-                              :background bg-surface1
-                              :foreground (catppuccin-color 'text)
-                              :box nil))
-
-        ;; 未保存状态指示图标
-        (set-face-attribute 'slin/tab-bar-modified-face nil
+        (set-face-attribute 'tab-line-highlight nil
+                            :background bg-surface1
+                            :foreground text-fg
+                            :box nil)
+        (set-face-attribute 'slin/tab-line-modified-face nil
                             :foreground modified-fg
                             :weight 'bold)
-
-        ;; 窗口垂直分割线（与 Tab 栏风格呼应）
         (set-face-attribute 'vertical-border nil
-                            :foreground sep-color
+                            :foreground bg-surface0
                             :background bg-base)
         (set-face-attribute 'window-divider nil
-                            :foreground sep-color)
+                            :foreground bg-surface0)
         (set-face-attribute 'window-divider-first-pixel nil
-                            :foreground sep-color)
+                            :foreground bg-surface0)
         (set-face-attribute 'window-divider-last-pixel nil
-                            :foreground sep-color)
+                            :foreground bg-surface0))))
 
-        (force-mode-line-update t))))
+  (slin/setup-tab-line-faces)
+  (advice-add 'load-theme :after (lambda (&rest _) (slin/setup-tab-line-faces))))
 
-  ;; 主题加载及切换时自适应刷新
-  (slin/setup-tab-bar-faces)
-  (advice-add 'load-theme :after (lambda (&rest _) (slin/setup-tab-bar-faces))))
-
-;; 工作区与 Buffer 隔离 (Tabspaces: 基于原生 tab-bar 和 project 实现各标签页独立的 Buffer 列表)
-(use-package tabspaces
-  :hook (after-init . tabspaces-mode)
+;; ---------------------------------------------------------------------------
+;; IDEA 风格左侧项目文件树 (Treemacs + Evil + Nerd Icons)
+;; ---------------------------------------------------------------------------
+(use-package treemacs
+  :defer t
   :custom
-  (tabspaces-use-filtered-buffers-as-default t)
-  (tabspaces-default-tab "Default")
-  (tabspaces-project-switch-opens-workspace t)
-  (tabspaces-remove-to-default t)
-  (tabspaces-include-buffers nil)        ; 完全清空全局共享 buffer，实现彻底隔离
-  (tabspaces-initialize-project-with-todo nil)
-  (tabspaces-initialize-project-with-vc nil)
-  (tabspaces-session nil)
-  (tabspaces-session-auto-restore nil)
+  (treemacs-width 64)
+  (treemacs-is-never-other-window t)
+  (treemacs-follow-after-init t)
+  (treemacs-project-follow-cleanup t)
+  (treemacs-indentation 1)
+  (treemacs-collapse-dirs 3)
+  (treemacs-file-event-delay 2000)
+  (treemacs-show-hidden-files t)
+  (treemacs-silent-refresh t)
+  (treemacs-silent-filewatch t)
+  (treemacs-sorting 'alphabetic-asc)
+  ;; 按进程 PID 隔离持久化文件，避免多实例同时运行互相踩缓存
+  (treemacs-persist-file
+   (expand-file-name (format ".cache/treemacs-persist-%d" (emacs-pid))
+                     user-emacs-directory))
   :config
-  ;; 获取当前 Tab 安全绑定的项目名称（安全读取 frame parameter，避免触发任何动态递归）
-  (defun slin/current-tab-project-name (&optional frame)
-    "安全获取当前 Tab 关联的项目名称，避免触发任何动态求值循环。"
-    (let* ((tabs (or (frame-parameter frame 'tabs) (tab-bar-tabs frame)))
-           (cur-tab (assq 'current-tab tabs)))
-      (or (alist-get 'project-name (cdr cur-tab))
-          (when-let* ((name (alist-get 'name cur-tab)))
-            (unless (member name '("Default" "*scratch*"))
-              (if (string-match "\\`\\(.+\\)<[0-9]+>\\'" name)
-                  (match-string 1 name)
-                name))))))
+  (treemacs-follow-mode 1)
+  (treemacs-project-follow-mode 1)
+  (treemacs-filewatch-mode 1)
+  (treemacs-fringe-indicator-mode 'always)
+  (when (executable-find "git")
+    (treemacs-git-mode 'deferred)
+    (treemacs-hide-gitignored-files-mode 1))
+  ;; 区分“树中光标所在行”(treemacs-hl-line-face) 与“当前编辑区活跃文件”(slin/treemacs-active-file-face)
+  (defface slin/treemacs-active-file-face
+    '((t :weight bold :extend t))
+    "Face highlighting the currently focused editor file in Treemacs."
+    :group 'slin)
 
-  ;; 判断 Buffer 是否为当前 Tab 项目专属的 Eglot 日志或编译 buffer（严格 Fast-Guard）
-  (defun slin/tabspaces-project-tool-buffer-p (buf &optional frame)
-    "快速判定 BUF 是否属于当前 Tab 项目的工具 Buffer。"
-    (when (and buf (buffer-live-p buf))
-      (let ((name (buffer-name buf)))
-        ;; 快速守卫：非特定前缀的普通 Buffer 立即返回 nil，零开销零递归
-        (when (and name (or (string-prefix-p "*EGLOT (" name)
-                            (string-prefix-p "*compilation*" name)
-                            (string-prefix-p "*dape-" name)))
-          (when-let* ((proj-name (slin/current-tab-project-name frame)))
-            (cond
-             ;; Eglot Buffer: 严格匹配 "*EGLOT (项目名/"
-             ((string-prefix-p "*EGLOT (" name)
-              (string-prefix-p (format "*EGLOT (%s/" proj-name) name))
-             ;; 编译 / 调试 Buffer: 判断 default-directory 是否包含该项目名
-             (t
-              (with-current-buffer buf
-                (and default-directory
-                     (string-match-p (regexp-quote (concat "/" proj-name "/"))
-                                     (expand-file-name default-directory)))))))))))
+  (defvar slin/treemacs--last-active-file nil
+    "最近一次在编辑区聚焦的文件路径。")
 
-  ;; 仅在 local-buffer-list 层面为 SPC b b / SPC b k 追加当前项目的工具 Buffer
-  ;; (绝不 advice 底层 buffer-predicate / tabspaces--local-buffer-p，杜绝递归与性能损耗)
-  (advice-add 'tabspaces-local-buffer-list :around
-              (lambda (orig-fn &optional frame)
-                (let ((buffers (funcall orig-fn frame)))
-                  (dolist (buf (buffer-list frame))
-                    (when (and (buffer-live-p buf)
-                               (slin/tabspaces-project-tool-buffer-p buf frame)
-                               (not (memq buf buffers)))
-                      (push buf buffers)))
-                  buffers)))
+  (defvar-local slin/treemacs--active-file-ov nil
+    "Treemacs 中标记当前编辑区活跃文件的持久化 Overlay。")
 
-  ;; 整合 Consult：使 consult-buffer (SPC b b) 默认只列出当前 Tab/工作区隔离的 Buffer
-  (with-eval-after-load 'consult
-    (setq consult-buffer-list-function #'tabspaces-local-buffer-list))
+  (defun slin/setup-treemacs-faces ()
+    (when (featurep 'catppuccin-theme)
+      (when (facep 'treemacs-hl-line-face)
+        (set-face-attribute 'treemacs-hl-line-face nil
+                            :background (catppuccin-color 'surface1)
+                            :foreground 'unspecified
+                            :extend t))
+      (set-face-attribute 'slin/treemacs-active-file-face nil
+                          :background (catppuccin-color 'surface0)
+                          :foreground (catppuccin-color 'sapphire)
+                          :weight 'bold
+                          :extend t)))
+  (slin/setup-treemacs-faces)
+  (advice-add 'load-theme :after (lambda (&rest _) (slin/setup-treemacs-faces)))
 
-  ;; 仅列出并关闭当前工作区（Tabspace）中的 Buffer (SPC b k)
-  (defun slin/kill-buffer-local (&optional buffer-or-name)
-    "仅列出并关闭当前工作区（Tabspace）中的 Buffer。"
-    (interactive
-     (let* ((local-bufs (mapcar #'buffer-name (tabspaces-local-buffer-list)))
-            (current (buffer-name (current-buffer)))
-            (prompt (if (and current (member current local-bufs))
-                        (format "Kill local buffer (default %s): " current)
-                      "Kill local buffer: ")))
-       (list (read-buffer prompt
-                          current
-                          t
-                          (lambda (b)
-                            (member (if (consp b) (car b) b) local-bufs))))))
-    (kill-buffer (or buffer-or-name (current-buffer)))))
+  (defun slin/treemacs-update-active-file-highlight (&rest _)
+    "在 Treemacs 树中用独立颜色持续标记当前编辑区聚焦的文件（光标移开也保持高亮）。"
+    (when-let* ((tbuf (and (fboundp 'treemacs-get-local-buffer)
+                           (treemacs-get-local-buffer))))
+      (when (buffer-live-p tbuf)
+        (let* ((sel-win (selected-window))
+               (sel-buf (and (window-live-p sel-win) (window-buffer sel-win))))
+          (when (and sel-buf
+                     (not (eq sel-buf tbuf))
+                     (buffer-file-name sel-buf))
+            (setq slin/treemacs--last-active-file
+                  (if (fboundp 'treemacs-canonical-path)
+                      (treemacs-canonical-path (buffer-file-name sel-buf))
+                    (expand-file-name (buffer-file-name sel-buf))))))
+        (with-current-buffer tbuf
+          (when (overlayp slin/treemacs--active-file-ov)
+            (delete-overlay slin/treemacs--active-file-ov)
+            (setq slin/treemacs--active-file-ov nil))
+          (when (and slin/treemacs--last-active-file
+                     (fboundp 'treemacs-find-visible-node))
+            (when-let* ((btn (ignore-errors
+                               (treemacs-find-visible-node slin/treemacs--last-active-file))))
+              (save-excursion
+                (goto-char btn)
+                (let ((ov (make-overlay (line-beginning-position)
+                                        (min (point-max) (1+ (line-end-position))))))
+                  (overlay-put ov 'face 'slin/treemacs-active-file-face)
+                  ;; 低于 hl-line(-50) 仅让位背景，前景蓝色加粗始终清晰可辨
+                  (overlay-put ov 'priority -60)
+                  (setq slin/treemacs--active-file-ov ov)))))))))
+
+  (add-hook 'window-selection-change-functions #'slin/treemacs-update-active-file-highlight)
+  (add-hook 'window-buffer-change-functions #'slin/treemacs-update-active-file-highlight)
+  (advice-add 'treemacs--follow :after #'slin/treemacs-update-active-file-highlight)
+
+  ;; 禁止文件树显示行号与长行折行，开启失焦保持高亮与水平截断
+  (add-hook 'treemacs-mode-hook
+            (lambda ()
+              (display-line-numbers-mode -1)
+              (when (bound-and-true-p visual-line-mode)
+                (visual-line-mode -1))
+              (setq-local truncate-lines t
+                          truncate-partial-width-windows nil
+                          word-wrap nil
+                          auto-hscroll-mode nil
+                          hl-line-sticky-flag t)
+              (hl-line-mode 1)
+              (hl-line-highlight)
+              (slin/treemacs-update-active-file-highlight))))
+
+(defun slin/treemacs-focus-editor ()
+  "从 Treemacs 树窗口聚焦回最近使用的编辑窗口。"
+  (interactive)
+  (let* ((treemacs-win (and (fboundp 'treemacs-get-local-window)
+                            (treemacs-get-local-window)))
+         (target (or (let ((mru (get-mru-window nil nil t)))
+                       (and (window-live-p mru) (not (eq mru treemacs-win)) mru))
+                     (cl-find-if (lambda (w) (not (eq w treemacs-win)))
+                                 (window-list)))))
+    (when (window-live-p target)
+      (select-window target))))
+
+(defun slin/treemacs-scroll-right ()
+  "在 Treemacs 窗口中向右查看溢出内容（Vim l）。"
+  (interactive)
+  (set-window-hscroll (selected-window) (+ (window-hscroll) 4)))
+
+(defun slin/treemacs-scroll-left ()
+  "在 Treemacs 窗口中向左回滚内容（Vim h）。"
+  (interactive)
+  (set-window-hscroll (selected-window) (max 0 (- (window-hscroll) 4))))
+
+(defun slin/treemacs-scroll-reset ()
+  "重置 Treemacs 水平滚动到最左侧（Vim 0）。"
+  (interactive)
+  (set-window-hscroll (selected-window) 0))
+
+(defun slin/treemacs-toggle ()
+  "IDEA 风格 Alt+1：树未开则打开并聚焦；树已开且焦点在编辑区则聚焦到树；焦点已在树中则关闭树。"
+  (interactive)
+  (require 'treemacs)
+  (let ((t-win (and (eq (treemacs-current-visibility) 'visible)
+                    (treemacs-get-local-window))))
+    (cond
+     ;; 1. 焦点已在树窗口中 -> 关闭树
+     ((and t-win (eq (selected-window) t-win))
+      (delete-window t-win))
+     ;; 2. 树已打开但焦点在编辑区 -> 定位当前文件并聚焦到树
+     (t-win
+      (let ((orig-buf (current-buffer)))
+        (when (and (buffer-live-p orig-buf) (buffer-file-name orig-buf))
+          (ignore-errors (treemacs-find-file)))
+        (when (window-live-p t-win)
+          (select-window t-win))
+        (when (fboundp 'slin/treemacs-update-active-file-highlight)
+          (slin/treemacs-update-active-file-highlight))))
+     ;; 3. 树未打开 -> 打开当前项目树、定位当前文件并聚焦到树
+     (t
+      (let ((orig-buf (current-buffer))
+            (default-directory (or (bound-and-true-p slin/current-project-root)
+                                   default-directory)))
+        (if (project-current nil default-directory)
+            (treemacs-add-and-display-current-project-exclusively)
+          (treemacs))
+        (when (and (buffer-live-p orig-buf) (buffer-file-name orig-buf))
+          (with-current-buffer orig-buf
+            (ignore-errors (treemacs-find-file))))
+        (when-let* ((new-win (treemacs-get-local-window)))
+          (select-window new-win))
+        (when (fboundp 'slin/treemacs-update-active-file-highlight)
+          (slin/treemacs-update-active-file-highlight)))))))
+
+(defun slin/treemacs-preview-node ()
+  "NERDTree 风格预览 (go)：在编辑区打开文件但焦点留在 Treemacs 树中。"
+  (interactive)
+  (let ((t-win (selected-window)))
+    (treemacs-visit-node-default)
+    (when (window-live-p t-win)
+      (select-window t-win))))
+
+(defun slin/treemacs-open-recursively ()
+  "NERDTree 风格递归展开目录 (O)。"
+  (interactive)
+  (let ((current-prefix-arg '(4)))
+    (call-interactively #'treemacs-TAB-action)))
+
+(use-package treemacs-evil
+  :after (treemacs evil)
+  :config
+  ;; NERDTree 风格快捷键模拟 + Vim 左右滚动 + ESC 回到编辑区
+  (evil-define-key 'treemacs treemacs-mode-map
+    ;; 水平滚动与退出聚焦
+    (kbd "h")        #'slin/treemacs-scroll-left
+    (kbd "l")        #'slin/treemacs-scroll-right
+    (kbd "0")        #'slin/treemacs-scroll-reset
+    (kbd "<escape>") #'slin/treemacs-focus-editor
+    (kbd "M-1")      #'slin/treemacs-toggle
+    (kbd "q")        #'slin/treemacs-toggle
+    ;; 打开与分屏 (NERDTree: o / go / i / s)
+    (kbd "o")        #'treemacs-RET-action
+    (kbd "go")       #'slin/treemacs-preview-node
+    (kbd "i")        #'treemacs-visit-node-horizontal-split
+    (kbd "s")        #'treemacs-visit-node-vertical-split
+    ;; 展开、折叠与目录导航 (NERDTree: O / x / X / p / P / J / K / u)
+    (kbd "O")        #'slin/treemacs-open-recursively
+    (kbd "x")        #'treemacs-collapse-parent-node
+    (kbd "X")        #'treemacs-collapse-all-projects
+    (kbd "p")        #'treemacs-goto-parent-node
+    (kbd "P")        #'beginning-of-buffer
+    (kbd "J")        #'treemacs-next-neighbour
+    (kbd "K")        #'treemacs-previous-neighbour
+    (kbd "u")        #'treemacs-root-up
+    ;; 视图刷新、隐藏文件与宽度切换 (NERDTree: r / R / I / A)
+    (kbd "r")        #'treemacs-refresh
+    (kbd "R")        #'treemacs-refresh
+    (kbd "I")        #'treemacs-toggle-show-dotfiles
+    (kbd "A")        #'treemacs-extra-wide-toggle
+    ;; 文件操作菜单 (NERDTree: m a/A/d/m/c/r)
+    (kbd "m a")      #'treemacs-create-file
+    (kbd "m A")      #'treemacs-create-dir
+    (kbd "m d")      #'treemacs-delete-file
+    (kbd "m m")      #'treemacs-move-file
+    (kbd "m c")      #'treemacs-copy-file
+    (kbd "m r")      #'treemacs-rename-file))
+
+(use-package treemacs-nerd-icons
+  :after (treemacs nerd-icons)
+  :config
+  (treemacs-load-theme "nerd-icons"))
 
 ;; 层级缩进线
 (use-package indent-bars
@@ -538,7 +527,17 @@ otherwise fall back to unique buffer name."
 (use-package dimmer
   :custom
   (dimmer-fraction 0.4)
-  :hook (after-init . dimmer-mode))
+  :hook (after-init . dimmer-mode)
+  :config
+  ;; 修复使用 tab-line-switch-to-next-tab (C-<tab>) 等通过 with-selected-window
+  ;; 切换 buffer 时，post-command-hook 阶段 (current-buffer) 仍指向旧 buffer，
+  ;; 导致 dimmer-process-all 误将新聚焦的 (window-buffer) 淡化的问题。
+  (defun slin/dimmer-process-all-in-selected-window (orig-fn &rest args)
+    (if-let* ((buf (window-buffer (selected-window))))
+        (with-current-buffer buf
+          (apply orig-fn args))
+      (apply orig-fn args)))
+  (advice-add 'dimmer-process-all :around #'slin/dimmer-process-all-in-selected-window))
 
 
 (provide 'init-ui)

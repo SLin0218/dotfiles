@@ -33,18 +33,48 @@
   (evil-define-key 'normal 'global (kbd "<leader>ff") 'find-file)
   (evil-define-key 'normal 'global (kbd "<leader>fd") 'dired)
   (evil-define-key 'normal 'global (kbd "<leader>fj") 'dired-jump)
+  (evil-define-key 'normal 'global (kbd "<leader>fl") 'treemacs-find-file)
 
-  ;; Buffer 操作
+  ;; Buffer 操作（多实例物理隔离后直接操作当前实例全部 Buffer）
   (evil-define-key 'normal 'global (kbd "<leader>bb") 'consult-buffer)
-  (evil-define-key 'normal 'global (kbd "<leader>bB") (lambda ()
-                                                        (interactive)
-                                                        (let ((consult-buffer-list-function #'buffer-list))
-                                                          (consult-buffer))))
-  (evil-define-key 'normal 'global (kbd "<leader>ba") 'tabspaces-switch-buffer-and-tab)
-  (evil-define-key 'normal 'global (kbd "<leader>bk") 'slin/kill-buffer-local)
-  (evil-define-key 'normal 'global (kbd "<leader>bK") 'kill-buffer)
+  (evil-define-key 'normal 'global (kbd "<leader>bk") 'kill-buffer)
   (evil-define-key 'normal 'global (kbd "<leader>bx") 'kill-current-buffer)
+  (evil-define-key 'normal 'global (kbd "<leader>x") 'kill-current-buffer)
   (evil-define-key 'normal 'global (kbd "<leader>bs") 'save-buffer)
+  (evil-define-key 'normal 'global (kbd "<leader>cu") 'slin/kill-unmodified-file-buffers)
+  (evil-define-key 'normal 'global (kbd "<leader>cc") 'slin/copy-absolute-path)
+
+  ;; IDEA 风格常用编辑/导航习惯（对齐 .ideavimrc）
+  ;; 复制绝对路径
+  (defun slin/copy-absolute-path ()
+    "复制当前文件或目录的绝对路径到系统剪贴板（对齐 IDEA CopyAbsolutePath）。"
+    (interactive)
+    (let ((path (or (buffer-file-name) default-directory)))
+      (if path
+          (let ((abs (expand-file-name path)))
+            (kill-new abs)
+            (message "已复制路径: %s" abs))
+        (user-error "当前 Buffer 无对应路径"))))
+
+  ;; 当前文件结构大纲 (FileStructurePopup) 与方法上下跳转 (MethodUp/Down)
+  (evil-define-key 'normal 'global (kbd "<leader>nm") 'consult-imenu)
+  (evil-define-key 'normal 'global (kbd "<leader>mp") 'beginning-of-defun)
+  (evil-define-key 'normal 'global (kbd "<leader>mn") 'end-of-defun)
+  ;; 光标处符号上下高亮跳转 (GotoNext/PrevElementUnderCaretUsage)
+  (evil-define-key 'normal 'global (kbd "<leader>nn") 'evil-search-word-forward)
+  (evil-define-key 'normal 'global (kbd "<leader>np") 'evil-search-word-backward)
+  ;; 数据库窗口 (ActivateDatabaseToolWindow -> Clutch)
+  (evil-define-key 'normal 'global (kbd "<leader>db") 'clutch)
+  ;; 分屏快速左右切换 (PrevSplitter / NextSplitter，仅 Normal 模式避免影响 Insert/Minibuffer)
+  (evil-define-key 'normal 'global (kbd "C-h") 'evil-window-left)
+  (evil-define-key 'normal 'global (kbd "C-l") 'evil-window-right)
+  ;; IDEA 原生高频快捷键：Alt+Enter Code Actions / F2 下一个错误 / Ctrl+Shift+F 全局搜索 / Ctrl+/ 注释
+  (global-set-key (kbd "M-RET") 'eglot-code-actions)
+  (global-set-key (kbd "<f2>") 'flymake-goto-next-error)
+  (global-set-key (kbd "S-<f2>") 'flymake-goto-prev-error)
+  (global-set-key (kbd "C-S-f") 'consult-ripgrep)
+  (global-set-key (kbd "C-S-n") 'project-find-file)
+  (evil-define-key '(normal visual) 'global (kbd "C-/") 'evilnc-comment-or-uncomment-lines)
 
   ;; 撤销历史树可视化 (vundo)
   (evil-define-key 'normal 'global (kbd "<leader>u") 'vundo)
@@ -91,19 +121,26 @@
   (evil-define-key 'normal 'global (kbd "<leader>wq") 'delete-window)
   (evil-define-key 'normal 'global (kbd "<leader>ww") 'delete-other-windows)
 
-  ;; 标签页与工作区 (Tab / Workspace) 操作
-  (evil-define-key 'normal 'global (kbd "<leader>tt") 'tabspaces-switch-or-create-workspace)
-  (evil-define-key 'normal 'global (kbd "<leader>tn") 'tab-bar-new-tab)
-  (evil-define-key 'normal 'global (kbd "<leader>tc") 'tab-bar-close-tab)
-  (evil-define-key 'normal 'global (kbd "<leader>tq") 'tabspaces-close-workspace)
-  (evil-define-key 'normal 'global (kbd "<leader>tr") 'tab-bar-rename-tab)
-  (evil-define-key 'normal 'global (kbd "<leader>t]") 'tab-bar-switch-to-next-tab)
-  (evil-define-key 'normal 'global (kbd "<leader>t[") 'tab-bar-switch-to-prev-tab)
-  (evil-define-key 'normal 'global (kbd "<leader>tb") 'tabspaces-switch-buffer-and-tab)
+  ;; 文件标签页 (IDEA 风格 tab-line) 与侧边文件树 (Treemacs) 操作
+  (evil-define-key 'normal 'global (kbd "<leader>op") 'slin/treemacs-toggle)
+  (evil-define-key 'normal 'global (kbd "<leader>ft") 'slin/treemacs-toggle)
+  (global-set-key (kbd "M-1") 'slin/treemacs-toggle)
+  (global-set-key (kbd "C-<tab>") 'tab-line-switch-to-next-tab)
+  (global-set-key (kbd "C-S-<tab>") 'tab-line-switch-to-prev-tab)
+  (global-set-key (kbd "<C-iso-lefttab>") 'tab-line-switch-to-prev-tab)
+  (evil-define-key '(normal insert visual) 'global (kbd "C-<tab>") 'tab-line-switch-to-next-tab)
+  (evil-define-key '(normal insert visual) 'global (kbd "C-S-<tab>") 'tab-line-switch-to-prev-tab)
+  (evil-define-key '(normal insert visual) 'global (kbd "<C-iso-lefttab>") 'tab-line-switch-to-prev-tab)
+  (evil-define-key 'normal 'global (kbd "<leader>t]") 'tab-line-switch-to-next-tab)
+  (evil-define-key 'normal 'global (kbd "<leader>t[") 'tab-line-switch-to-prev-tab)
+  (evil-define-key 'normal 'global (kbd "<leader>tc") 'kill-current-buffer)
+  (evil-define-key 'normal 'global (kbd "<leader>tq") 'kill-current-buffer)
+  (evil-define-key 'normal 'global (kbd "<leader>to") 'slin/kill-other-file-buffers)
 
   ;; 项目 (Project) 操作
   (evil-define-key 'normal 'global (kbd "<leader>p") project-prefix-map)
   (evil-define-key 'normal 'global (kbd "<leader>pp") 'project-switch-project)
+  (evil-define-key 'normal 'global (kbd "<leader>pP") 'slin/project-open-in-new-instance)
   (evil-define-key 'normal 'global (kbd "<leader>pf") 'project-find-file)
   (evil-define-key 'normal 'global (kbd "<leader>pd") 'project-dired)
   (evil-define-key 'normal 'global (kbd "<leader>pb") 'project-switch-to-buffer)
@@ -163,6 +200,16 @@
   :after evil
   :config
   (evil-multiedit-default-keybinds))
+
+;; 包围编辑插件 (对齐 .ideavimrc `set surround`: ysw[ / cs"( / ds" / S)
+(use-package evil-surround
+  :after evil
+  :config
+  (global-evil-surround-mode 1))
+
+;; 滚动上下文留白（对齐 .ideavimrc scrolloff，兼顾分屏防抖动）
+(setq scroll-margin 8
+      scroll-conservatively 101)
 
 (provide 'init-keybinding)
 ;;; init-keybinding.el ends here
