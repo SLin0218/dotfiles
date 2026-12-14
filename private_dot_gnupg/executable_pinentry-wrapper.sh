@@ -76,7 +76,15 @@ if [ -n "${WSL_DISTRO_NAME:-}" ] || [ -n "${WSL_INTEROP:-}" ] || grep -qi micros
   done
 fi
 
-# --- 4. 纯 Linux 图形环境 GUI 弹窗 (Wayland / X11) ---
+# --- 4. 纯 Linux 图形环境（优先指纹 + gnome-keyring，失败/未缓存自动回退常规 GUI 弹窗） ---
+if [ -z "${PINENTRY_NO_FPRINT:-}" ] \
+  && [ -x "$HOME/.gnupg/pinentry-fprint.py" ] \
+  && command -v python3 >/dev/null 2>&1 \
+  && command -v fprintd-verify >/dev/null 2>&1 \
+  && command -v secret-tool >/dev/null 2>&1; then
+  exec "$HOME/.gnupg/pinentry-fprint.py" "$@"
+fi
+
 if [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; then
   for candidate in pinentry-qt pinentry-gtk-2 pinentry-x11 pinentry-gui pinentry-gnome3; do
     if command -v "$candidate" >/dev/null 2>&1; then

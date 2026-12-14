@@ -43,12 +43,9 @@
   boot.extraModprobeConfig = ''
     options dell_smm_hwmon ignore_dmi=1
 
-    # 彻底禁用 Intel HDA 控制器的内核动态省电挂起（防止拔插 HDMI 时注销扬声器）
-    options snd-hda-intel power_save=0 power_save_controller=N
-
-    # 彻底禁用 SOF 音频核心的内核动态电源管理
+    # 允许 Intel HDA / SOF 音频控制器进入低功耗 D3 状态，避免阻塞 Alder Lake s2idle (S0ix) 深度待机
+    options snd-hda-intel power_save=1 power_save_controller=Y
     options snd-sof dsp_bypass=0
-    options snd-sof-pci power_save=-1
   '';
 
   environment.sessionVariables = {
@@ -96,10 +93,12 @@
           "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
           "https://cache.nixos.org"
           "https://hyprland.cachix.org"
+          "https://noctalia.cachix.org"
         ];
         trusted-public-keys = [
           "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
           "hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc="
+          "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
         ];
       };
 
@@ -166,12 +165,38 @@
     };
   };
 
+  hardware.bluetooth.enable = true;
+
   services = {
     openssh.enable = true;
     upower.enable = true;
+    power-profiles-daemon.enable = true;
+    fprintd.enable = true;
+    gnome.gnome-keyring.enable = true;
+
+    # 显式配置合盖与电源键策略：先 s2idle 快速挂起，超时后自动转入 0 耗电磁盘休眠 (Hibernate)
+    logind.settings.Login = {
+      HandleLidSwitch = "suspend-then-hibernate";
+      HandleLidSwitchExternalPower = "suspend-then-hibernate";
+      HandleLidSwitchDocked = "ignore";
+      HandlePowerKey = "suspend-then-hibernate";
+      HandlePowerKeyLongPress = "poweroff";
+    };
   };
 
-  security.pam.services.hyprlock = { };
+  systemd.sleep.settings.Sleep = {
+    AllowSuspend = "yes";
+    AllowHibernation = "yes";
+    AllowSuspendThenHibernate = "yes";
+    HibernateDelaySec = "30m";
+  };
+
+  # TTY1 密码登录时自动解锁 gnome-keyring；关闭 login 指纹避免绕过密码导致 keyring 保持锁定，
+  # 同时 Noctalia 锁屏的密码认证也走 login PAM，关闭 PAM 层 fprintAuth 可避免与 Noctalia 原生并行指纹冲突
+  security.pam.services.login = {
+    enableGnomeKeyring = true;
+    fprintAuth = false;
+  };
 
   programs = {
     hyprland = {

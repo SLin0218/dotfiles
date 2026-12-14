@@ -82,9 +82,9 @@
         mkdir -p $out/share/icons/hicolor/128x128/apps
         mkdir -p $out/share/icons/hicolor/scalable/apps
 
-        ln -s ${pkgs.jetbrains.idea}/share/applications/intellij-idea.desktop $out/share/applications/jetbrains-idea.desktop
-        ln -s ${pkgs.jetbrains.idea}/share/icons/hicolor/128x128/apps/intellij-idea.png $out/share/icons/hicolor/128x128/apps/jetbrains-idea.png
-        ln -s ${pkgs.jetbrains.idea}/share/icons/hicolor/scalable/apps/intellij-idea.svg $out/share/icons/hicolor/scalable/apps/jetbrains-idea.svg
+        ln -s ${pkgs.intellij-idea}/share/applications/intellij-idea.desktop $out/share/applications/jetbrains-idea.desktop
+        ln -s ${pkgs.intellij-idea}/share/icons/hicolor/128x128/apps/intellij-idea.png $out/share/icons/hicolor/128x128/apps/jetbrains-idea.png
+        ln -s ${pkgs.intellij-idea}/share/icons/hicolor/scalable/apps/intellij-idea.svg $out/share/icons/hicolor/scalable/apps/jetbrains-idea.svg
       '')
     ];
 

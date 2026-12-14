@@ -20,6 +20,11 @@ in
     processesInfo = true;
   };
 
+  # 放行 TProxy 标记（mark 1）回环流量，避免被 NixOS nftables 的 rpfilter 链丢弃
+  networking.firewall.extraReversePathFilterRules = ''
+    meta mark 1 accept
+  '';
+
 
   systemd.services.mihomo = {
     serviceConfig = {

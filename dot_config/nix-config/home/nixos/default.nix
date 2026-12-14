@@ -10,7 +10,7 @@
     ../common.nix
     ./modules/hyprland.nix
     ./modules/browser.nix
-    ./modules/ags.nix
+    ./modules/noctalia.nix
     ./modules/hypr.nix
     ./modules/music.nix
     ./modules/lang.nix
@@ -24,7 +24,7 @@
     # gui
     inkscape
     wechat
-    antigravity-fhs
+    antigravity-ide-fhs
     google-antigravity-cli
     qoder-cli-cn
     qoder-cn
@@ -39,9 +39,13 @@
     brightnessctl
     satty
     grim
+    slurp
     imagemagick
     wl-clipboard
     libnotify
+    libsecret
+    pinentry-qt
+    pinentry-fprint-ui
   ];
 
   home.sessionVariables = {
@@ -68,9 +72,10 @@
     };
   };
 
-  services.cliphist = {
-    enable = true;
-  };
+  # 已改由 Noctalia 原生剪贴板历史接管
+  # services.cliphist = {
+  #   enable = true;
+  # };
 
   systemd.user.startServices = "sd-switch";
 }

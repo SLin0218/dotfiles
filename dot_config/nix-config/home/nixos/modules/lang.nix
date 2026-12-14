@@ -15,6 +15,21 @@
         rime-data
       ];
       settings = {
+        addons = {
+          classicui = {
+            globalSection = {
+              Font = "LXGW 975 Yuan SC 12";
+              MenuFont = "LXGW 975 Yuan SC 10";
+              TrayFont = "LXGW 975 Yuan SC 10";
+              PerScreenDPI = "True";
+            };
+          };
+          rime = {
+            globalSection = {
+              PreeditMode = "No";
+            };
+          };
+        };
         inputMethod = {
           "Groups/0" = {
             Name = "Default";
@@ -45,7 +60,7 @@
             ActiveByDefault = false;
             resetStateWhenFocusIn = "No";
             ShareInputState = "No";
-            PreeditEnabledByDefault = true;
+            PreeditEnabledByDefault = false;
             ShowInputMethodInformation = true;
             showInputMethodInformationWhenFocusIn = false;
             CompactInputMethodInformation = true;

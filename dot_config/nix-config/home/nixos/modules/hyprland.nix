@@ -13,6 +13,15 @@ let
     fi
   '';
 
+  screenshotRegion = pkgs.writeShellScript "screenshot-region" ''
+    set -euo pipefail
+    OUT_DIR="$HOME/Pictures/Screenshots"
+    mkdir -p "$OUT_DIR"
+    GEOM="$(${pkgs.slurp}/bin/slurp)" || exit 0
+    [ -n "$GEOM" ] || exit 0
+    ${pkgs.grim}/bin/grim -g "$GEOM" -t ppm - | ${pkgs.satty}/bin/satty -f - -o "$OUT_DIR/$(date +%Y-%m-%d_%H-%M-%S).png"
+  '';
+
   toLua = x: lib.generators.mkLuaInline (lib.generators.toLua {} x);
 in
 {
@@ -102,6 +111,8 @@ in
           misc = {
             force_default_wallpaper = -1;
             disable_hyprland_logo = false;
+            key_press_enables_dpms = true;
+            mouse_move_enables_dpms = true;
           };
         }
         {
@@ -150,7 +161,7 @@ in
 
 
       bind = [
-        { _args = [ "SUPER + I" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} kitty kitty\")") ]; }
+        { _args = [ "SUPER + I" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} Alacritty alacritty\")") ]; }
         { _args = [ "SUPER + G" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} brave-browser brave\")") ]; }
         { _args = [ "SUPER + U" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} wechat wechat\")") ]; }
         { _args = [ "SUPER + Y" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} qqmusic qqmusic\")") ]; }
@@ -174,11 +185,13 @@ in
 
 
         { _args = [ "SUPER + F" (lib.generators.mkLuaInline "hl.dsp.window.fullscreen({ window = 'activewindow', action = 'toggle' })") ]; }
-        { _args = [ "SUPER + SPACE" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('ags request launcher app')") ]; }
-        { _args = [ "CTRL + SHIFT + V" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('ags request launcher cliphist')") ]; }
+        { _args = [ "SUPER + SPACE" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg panel-toggle launcher')") ]; }
+        { _args = [ "CTRL + SHIFT + V" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg panel-toggle clipboard')") ]; }
+        { _args = [ "SUPER + S" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg panel-toggle control-center')") ]; }
+        { _args = [ "SUPER + COMMA" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg settings-toggle')") ]; }
 
-        { _args = [ "SUPER + SHIFT + A" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('ags request launcher screenshot')") ]; }
-        { _args = [ "SUPER + L" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('hyprlock')") ]; }
+        { _args = [ "SUPER + SHIFT + A" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('${screenshotRegion}')") ]; }
+        { _args = [ "SUPER + L" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg session lock')") ]; }
         { _args = [ "SUPER + SHIFT + Q" (lib.generators.mkLuaInline "hl.dsp.exit()") ]; }
 
         { _args = [ "SUPER + 1" (lib.generators.mkLuaInline "hl.dsp.focus({ workspace = '1' })") ]; }
@@ -205,42 +218,42 @@ in
 
         { _args = [
             "XF86AudioRaiseVolume"
-            (lib.generators.mkLuaInline "hl.dsp.exec_cmd('wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+ && ags request volume')")
+            (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg volume-up')")
             { repeating = true; locked = true; }
           ];
         }
         {
           _args = [
             "XF86AudioLowerVolume"
-            (lib.generators.mkLuaInline "hl.dsp.exec_cmd('wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && ags request volume')")
+            (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg volume-down')")
             { repeating = true; locked = true; }
           ];
         }
         {
           _args = [
             "XF86AudioMute"
-            (lib.generators.mkLuaInline "hl.dsp.exec_cmd('wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && ags request volume')")
+            (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg volume-mute')")
             { repeating = true; locked = true; }
           ];
         }
         {
           _args = [
             "XF86AudioMicMute"
-            (lib.generators.mkLuaInline "hl.dsp.exec_cmd('wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggl && ags request volume')")
+            (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg mic-mute')")
             { repeating = true; locked = true; }
           ];
         }
         {
           _args = [
             "XF86MonBrightnessUp"
-            (lib.generators.mkLuaInline "hl.dsp.exec_cmd('brightnessctl s 5%+ && ags request brightness')")
+            (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg brightness-up')")
             { repeating = true; locked = true; }
           ];
         }
         {
           _args = [
             "XF86MonBrightnessDown"
-            (lib.generators.mkLuaInline "hl.dsp.exec_cmd('brightnessctl s 5%- && ags request brightness')")
+            (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg brightness-down')")
             { repeating = true; locked = true; }
           ];
         }
@@ -259,7 +272,6 @@ in
             function()
               hl.exec_cmd("echo 'Xft.dpi: 160' | ${pkgs.xrdb}/bin/xrdb -merge")
               hl.exec_cmd("keyd-application-mapper -d")
-              hl.exec_cmd("ags run")
               hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE")
               hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE")
             end
@@ -270,53 +282,55 @@ in
       workspace_rule = [
         {
           workspace = 1;
-          monitor = "HDMI-A-1";
+          monitor = "eDP-1";
           default = true;
+          persistent = true;
         }
         {
           workspace = 2;
-          monitor = "HDMI-A-1";
-          default = true;
+          monitor = "eDP-1";
+          persistent = true;
         }
         {
           workspace = 3;
-          monitor = "HDMI-A-1";
-          default = true;
+          monitor = "eDP-1";
+          persistent = true;
         }
         {
           workspace = 4;
-          monitor = "HDMI-A-1";
-          default = true;
+          monitor = "eDP-1";
+          persistent = true;
         }
         {
           workspace = 5;
-          monitor = "HDMI-A-1";
-          default = true;
+          monitor = "eDP-1";
+          persistent = true;
         }
         {
           workspace = 6;
-          monitor = "eDP-1";
+          monitor = "HDMI-A-1";
           default = true;
+          persistent = true;
         }
         {
           workspace = 7;
-          monitor = "eDP-1";
-          default = true;
+          monitor = "HDMI-A-1";
+          persistent = true;
         }
         {
           workspace = 8;
-          monitor = "eDP-1";
-          default = true;
+          monitor = "HDMI-A-1";
+          persistent = true;
         }
         {
           workspace = 9;
-          monitor = "eDP-1";
-          default = true;
+          monitor = "HDMI-A-1";
+          persistent = true;
         }
         {
           workspace = 10;
-          monitor = "eDP-1";
-          default = true;
+          monitor = "HDMI-A-1";
+          persistent = true;
         }
       ];
 
@@ -345,25 +359,45 @@ in
           };
           float = true;
         }
+        {
+          name = "Noctalia Settings Float";
+          match = {
+            class = "dev.noctalia.Noctalia";
+          };
+          float = true;
+          size = "monitor_w*0.5625 monitor_h*0.85";
+        }
       ];
 
       layer_rule = [
         {
-          # 通知中心 (Notification)
-          name = "notification";
+          name = "noctalia-no-anim";
           match = {
-            namespace = "notification";
+            namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$";
           };
-          blur = true;
-          ignore_alpha = 0.5;
-          animation = "slide right";
+          no_anim = true;
         }
         {
-          name = "bar";
+          name = "noctalia-blur";
           match = {
-            namespace = "bar";
+            namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$";
           };
+          ignore_alpha = 0.5;
+          blur = true;
           blur_popups = true;
+        }
+        {
+          name = "gpg-fprint-prompt-no-anim";
+          match = {
+            namespace = "^gpg-fprint-prompt$";
+          };
+          no_anim = true;
+        }
+        {
+          name = "gpg-fprint-prompt-blur";
+          match = {
+            namespace = "^gpg-fprint-prompt$";
+          };
           ignore_alpha = 0.5;
           blur = true;
         }

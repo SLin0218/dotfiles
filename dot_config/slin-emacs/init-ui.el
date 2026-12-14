@@ -15,7 +15,7 @@
 (defvar slin/font-family "Maple Mono NF CN"
   "默认字体族.")
 
-(defvar slin/font-size 15
+(defvar slin/font-size 12
   "默认字号.")
 
 (defconst sys/wsl-p
@@ -116,8 +116,8 @@
   (tab-line-separator "")               ; 去掉默认竖线分隔符
   (tab-line-exclude-modes
    '(treemacs-mode completion-list-mode helpful-mode help-mode
-     messages-buffer-mode special-mode magit-mode magit-status-mode
-     vterm-mode eshell-mode compilation-mode dape-repl-mode))
+                   messages-buffer-mode special-mode magit-mode magit-status-mode
+                   vterm-mode eshell-mode compilation-mode dape-repl-mode))
   :config
   (setq tab-line-close-button
         (propertize " × "

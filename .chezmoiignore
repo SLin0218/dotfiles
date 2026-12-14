@@ -8,7 +8,6 @@
 .config/zsh
 .config/kitty
 .config/nix-config
-.config/ags
 .config/keyd
 .zshenv
 
@@ -58,6 +57,5 @@ Library
 
 .local/share/fcitx5
 .local/keyd
-.local/ags
 
 {{ end }}

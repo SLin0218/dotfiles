@@ -29,7 +29,7 @@
       wl-clipboard
       xclip
       tproxy
-      antigravity-fhs
+      antigravity-ide-fhs
       google-antigravity-cli
       qoder-cli-cn
       qoder-cn

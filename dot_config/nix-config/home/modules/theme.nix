@@ -11,10 +11,6 @@
     autoEnable = true;
     flavor = "mocha"; # latte, frappe, macchiato, mocha
     accent = "lavender"; # blue, flamingo, green, pink, etc.
-    hyprlock = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-      enable = true;
-      useDefaultConfig = false;
-    };
     eza.enable = true;
     bat.enable = true;
     fzf.enable = true;
