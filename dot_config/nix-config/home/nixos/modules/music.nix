@@ -6,8 +6,8 @@
     musicDirectory = "/home/lin/Music/";
     extraConfig = ''
       audio_output {
-        type "pulse"
-        name "PulseAudio"
+        type "pipewire"
+        name "PipeWire Sound Server"
       }
     '';
   };

@@ -10,29 +10,12 @@
   imports = [
     ./modules/mihomo.nix
     ./modules/keyd.nix
+    ./modules/refind.nix
     ../fonts.nix
   ];
 
   nixpkgs.config.allowUnfree = true;
 
-  boot.loader = {
-    systemd-boot.enable = false;
-    efi.canTouchEfiVariables = true;
-    # 一直等待
-    timeout = null;
-    grub = {
-      enable = true;
-      # 指定为 EFI 模式
-      efiSupport = true;
-      # 自动搜索其他操作系统
-      useOSProber = true;
-      # 指定 EFI 分区所在的位置
-      efiInstallAsRemovable = false;
-      device = "nodev"; # UEFI 模式下设为 "nodev"
-      # 限制显示的版本数量，防止菜单过长
-      configurationLimit = 10;
-    };
-  };
   # 加载 Dell 专用的内核模块
   boot.kernelPackages = pkgs.linuxPackages_latest;
   boot.kernelModules = [
@@ -52,6 +35,9 @@
     # 告诉应用在 Wayland 下运行，避免回退到 Xwayland 导致协商失败
     NIXOS_OZONE_WL = "1";
     GDK_BACKEND = "wayland";
+    QT_QPA_PLATFORM = "wayland;xcb";
+    QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
+    LIBVA_DRIVER_NAME = "iHD";
   };
 
   # 开启硬件绘图支持
@@ -167,12 +153,54 @@
 
   hardware.bluetooth.enable = true;
 
+  # 叠加高优先级 zram 压缩内存，降低日常内存峰值卡顿与 SSD 写入（不影响 /swap/swapfile 磁盘休眠）
+  zramSwap = {
+    enable = true;
+    memoryPercent = 25;
+    priority = 100;
+  };
+
   services = {
-    openssh.enable = true;
+    openssh = {
+      enable = true;
+      settings = {
+        PasswordAuthentication = false;
+        KbdInteractiveAuthentication = false;
+        PermitRootLogin = "no";
+      };
+    };
+    thermald.enable = true;
+    fwupd.enable = true;
+    gvfs.enable = true;
+    udisks2.enable = true;
+    btrfs.autoScrub = {
+      enable = true;
+      interval = "monthly";
+      fileSystems = [ "/" ];
+    };
     upower.enable = true;
     power-profiles-daemon.enable = true;
     fprintd.enable = true;
     gnome.gnome-keyring.enable = true;
+
+    # Noctalia 原生 Wayland 登录界面（基于 greetd，复用 login PAM 自动解锁 gnome-keyring）
+    displayManager.noctalia-greeter = {
+      enable = true;
+      passwordlessSyncUsers = [ "lin" ];
+      cursorTheme = {
+        package = pkgs.catppuccin-cursors.mochaLavender;
+        name = "catppuccin-mocha-lavender-cursors";
+      };
+      settings = {
+        user.default = "lin";
+        appearance = {
+          scheme = "Synced";
+          theme_mode = "dark";
+          corner_radius_scale = 1.0;
+        };
+        keyboard.layout = "us";
+      };
+    };
 
     # 显式配置合盖与电源键策略：先 s2idle 快速挂起，超时后自动转入 0 耗电磁盘休眠 (Hibernate)
     logind.settings.Login = {

@@ -12,9 +12,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 {{- else }}
+    # 不覆盖 nixpkgs，以直接命中官方 hyprland.cachix.org 二进制缓存
     hyprland = {
       url = "github:hyprwm/Hyprland";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # 使用 cachix 分支且不覆盖 nixpkgs，以直接命中官方 Cachix 二进制缓存

@@ -19,6 +19,16 @@
       enable = true;
       enableRounded = true;
     };
+    kvantum = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+      enable = true;
+      apply = true;
+    };
+  };
+
+  qt = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    enable = true;
+    platformTheme.name = "gtk3";
+    style.name = "kvantum";
   };
   gtk = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     enable = true;
@@ -55,6 +65,7 @@
     size = 24;
     gtk.enable = true;
     x11.enable = true;
+    hyprcursor.enable = true;
   };
 
   dconf.settings = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {

@@ -50,7 +50,6 @@
 
   home.sessionVariables = {
     _JAVA_AWT_WM_NONREPARENTING = "1";
-    XCURSOR_SIZE = "32";
     __ETC_ZSHRC_SOURCED = "1";
     # 修复 XWayland 程序在 force_zero_scaling 下的缩放
     #GDK_SCALE = "2";
@@ -71,6 +70,8 @@
       ];
     };
   };
+
+  services.hyprpolkitagent.enable = true;
 
   # 已改由 Noctalia 原生剪贴板历史接管
   # services.cliphist = {

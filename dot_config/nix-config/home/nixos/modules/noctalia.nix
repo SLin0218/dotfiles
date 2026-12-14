@@ -84,6 +84,7 @@ in
         clipboard_keep_from_closed_apps = true;
         clipboard_auto_paste = "auto";
         clipboard_image_action_command = "satty -f -";
+        greeter_sync.auto_sync = true;
       };
 
       theme = {

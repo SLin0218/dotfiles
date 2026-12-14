@@ -55,7 +55,6 @@
           };
           "Hotkey/PrevPage"."0" = "Up";
           "Hotkey/NextPage"."0" = "Down";
-          "Hotkey/EnumerateGroupForwardKeys"."0" = "Super+space";
           Behavior = {
             ActiveByDefault = false;
             resetStateWhenFocusIn = "No";

@@ -1,15 +1,17 @@
 { inputs, pkgs, lib, ...}:
 let
-  toggleApp = pkgs.writeShellScript "toggle-app" ''
-    HYPRCTL="${pkgs.hyprland}/bin/hyprctl"
-    GREP="${pkgs.gnugrep}/bin/grep"
-    APP_CLASS=$1
-    LAUNCH_CMD=$2
+  hyprlandPkg = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
 
-    if $HYPRCTL clients | $GREP -q "class: $APP_CLASS"; then
-        $HYPRCTL dispatch "hl.dsp.focus({ window = 'class:$APP_CLASS' })"
+  toggleApp = pkgs.writeShellScript "toggle-app" ''
+    HYPRCTL="${hyprlandPkg}/bin/hyprctl"
+    GREP="${pkgs.gnugrep}/bin/grep"
+    APP_CLASS="$1"
+    LAUNCH_CMD="$2"
+
+    if "$HYPRCTL" clients | "$GREP" -q "class: $APP_CLASS"; then
+        "$HYPRCTL" dispatch "hl.dsp.focus({ window = 'class:$APP_CLASS' })"
     else
-        $HYPRCTL dispatch "hl.dsp.exec_cmd('$LAUNCH_CMD')"
+        "$HYPRCTL" dispatch "hl.dsp.exec_cmd('$LAUNCH_CMD')"
     fi
   '';
 
@@ -30,7 +32,7 @@ in
     enable = true;
     configType = "lua";
     # set the flake package
-    package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
+    package = hyprlandPkg;
     portalPackage = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland;
     settings = {
 
@@ -110,7 +112,7 @@ in
         {
           misc = {
             force_default_wallpaper = -1;
-            disable_hyprland_logo = false;
+            disable_hyprland_logo = true;
             key_press_enables_dpms = true;
             mouse_move_enables_dpms = true;
           };
@@ -129,34 +131,48 @@ in
       };
 
       curve = [
-        { _args = [ "easeOutQuint"   (toLua { type = "bezier"; points = [ [0.23      1] [0.32     1] ]; }) ]; }
-        { _args = [ "easeInOutCubic" (toLua { type = "bezier"; points = [ [0.65   0.05] [0.36     1] ]; }) ]; }
-        { _args = [ "linear"         (toLua { type = "bezier"; points = [ [0         0] [1        1] ]; }) ]; }
-        { _args = [ "almostLinear"   (toLua { type = "bezier"; points = [ [0.5     0.5] [0.75     1] ]; }) ]; }
-        { _args = [ "quick"          (toLua { type = "bezier"; points = [ [0.15      0] [0.1      1] ]; }) ]; }
-        { _args = [ "macEaseOut"     (toLua { type = "bezier"; points = [ [0.15      0] [0        1] ]; }) ]; }
-        { _args = [ "macEaseIn"      (toLua { type = "bezier"; points = [ [0.42      0] [1        1] ]; }) ]; }
-        { _args = [ "macScale"       (toLua { type = "bezier"; points = [ [0.175 0.885] [0.32 1.275] ]; }) ]; }
+        # 原生物理弹簧（Hyprland 0.57+）：类 macOS / iOS 阻尼质感
+        { _args = [ "macSpring"          (toLua { type = "spring"; mass = 1; stiffness = 380; damping = 34; }) ]; }
+        { _args = [ "macSpringMove"      (toLua { type = "spring"; mass = 1; stiffness = 440; damping = 38; }) ]; }
+        { _args = [ "macSpringWorkspace" (toLua { type = "spring"; mass = 1; stiffness = 320; damping = 34; }) ]; }
+
+        # 辅助贝塞尔曲线：用于退场、淡入淡出、边框与图层
+        { _args = [ "easeOutExpo"        (toLua { type = "bezier"; points = [ [0.16 1] [0.30 1] ]; }) ]; }
+        { _args = [ "easeOutQuart"       (toLua { type = "bezier"; points = [ [0.25 1] [0.50 1] ]; }) ]; }
+        { _args = [ "macOut"             (toLua { type = "bezier"; points = [ [0.22 1] [0.36 1] ]; }) ]; }
       ];
 
       animation = [
-        { _args = [ (toLua { leaf =        "global"; enabled = true; speed =   10; bezier =        "default"; })]; }
-        { _args = [ (toLua { leaf =        "border"; enabled = true; speed = 5.39; bezier =   "easeOutQuint"; })]; }
-        { _args = [ (toLua { leaf =       "windows"; enabled = true; speed = 4.79; bezier =     "macEaseOut"; })]; }
-        { _args = [ (toLua { leaf =     "windowsIn"; enabled = true; speed = 4.79; bezier =     "macEaseOut"; style = "popin 50%"; })]; }
-        { _args = [ (toLua { leaf =    "windowsOut"; enabled = true; speed =  2.5; bezier =     "macEaseOut"; style = "popin 30%"; })]; }
-        { _args = [ (toLua { leaf =        "fadeIn"; enabled = true; speed = 1.73; bezier =   "almostLinear"; })]; }
-        { _args = [ (toLua { leaf =       "fadeOut"; enabled = true; speed = 1.46; bezier =   "almostLinear"; })]; }
-        { _args = [ (toLua { leaf =          "fade"; enabled = true; speed = 3.03; bezier =          "quick"; })]; }
-        { _args = [ (toLua { leaf =        "layers"; enabled = true; speed = 3.81; bezier =   "easeOutQuint"; })]; }
-        { _args = [ (toLua { leaf =      "layersIn"; enabled = true; speed =    4; bezier =   "easeOutQuint"; style = "fade"; })]; }
-        { _args = [ (toLua { leaf =     "layersOut"; enabled = true; speed =  1.5; bezier =         "linear"; style = "fade"; })]; }
-        { _args = [ (toLua { leaf =  "fadeLayersIn"; enabled = true; speed = 1.79; bezier =   "almostLinear"; })]; }
-        { _args = [ (toLua { leaf = "fadeLayersOut"; enabled = true; speed = 1.39; bezier =   "almostLinear"; })]; }
-        { _args = [ (toLua { leaf =    "workspaces"; enabled = true; speed = 1.94; bezier =   "almostLinear"; style = "slide"; })]; }
-        { _args = [ (toLua { leaf =  "workspacesIn"; enabled = true; speed = 1.21; bezier =   "almostLinear"; style = "slide"; })]; }
-        { _args = [ (toLua { leaf = "workspacesOut"; enabled = true; speed = 1.94; bezier =   "almostLinear"; style = "slide"; })]; }
-        { _args = [ (toLua { leaf =    "zoomFactor"; enabled = true; speed =    7; bezier =          "quick"; })]; }
+        { _args = [ (toLua { leaf =           "global"; enabled = true; speed =  10; bezier =            "default"; }) ]; }
+        { _args = [ (toLua { leaf =           "border"; enabled = true; speed =   4; bezier =        "easeOutExpo"; }) ]; }
+
+        # 窗口：打开/重排用物理弹簧轻盈落位，关闭用干脆的贝塞尔微缩淡出
+        { _args = [ (toLua { leaf =          "windows"; enabled = true; speed =   4; spring =          "macSpring"; }) ]; }
+        { _args = [ (toLua { leaf =        "windowsIn"; enabled = true; speed = 3.8; spring =          "macSpring"; style = "popin 85%"; }) ]; }
+        { _args = [ (toLua { leaf =       "windowsOut"; enabled = true; speed = 2.2; bezier =             "macOut"; style = "popin 85%"; }) ]; }
+        { _args = [ (toLua { leaf =      "windowsMove"; enabled = true; speed = 3.5; spring =      "macSpringMove"; }) ]; }
+
+        # 透明度与焦点切换过渡
+        { _args = [ (toLua { leaf =             "fade"; enabled = true; speed =   3; bezier =       "easeOutQuart"; }) ]; }
+        { _args = [ (toLua { leaf =           "fadeIn"; enabled = true; speed = 2.4; bezier =       "easeOutQuart"; }) ]; }
+        { _args = [ (toLua { leaf =          "fadeOut"; enabled = true; speed = 1.8; bezier =             "macOut"; }) ]; }
+        { _args = [ (toLua { leaf =       "fadeSwitch"; enabled = true; speed = 2.5; bezier =       "easeOutQuart"; }) ]; }
+        { _args = [ (toLua { leaf =       "fadeShadow"; enabled = true; speed = 2.5; bezier =       "easeOutQuart"; }) ]; }
+
+        # 非 Noctalia 图层（Noctalia 已通过 layer_rule 交由自身动画处理）
+        { _args = [ (toLua { leaf =           "layers"; enabled = true; speed =   3; bezier =        "easeOutExpo"; }) ]; }
+        { _args = [ (toLua { leaf =         "layersIn"; enabled = true; speed =   3; bezier =        "easeOutExpo"; style = "fade"; }) ]; }
+        { _args = [ (toLua { leaf =        "layersOut"; enabled = true; speed = 1.8; bezier =             "macOut"; style = "fade"; }) ]; }
+        { _args = [ (toLua { leaf =     "fadeLayersIn"; enabled = true; speed = 2.2; bezier =       "easeOutQuart"; }) ]; }
+        { _args = [ (toLua { leaf =    "fadeLayersOut"; enabled = true; speed = 1.6; bezier =             "macOut"; }) ]; }
+
+        # 工作区：进出完全对称的临界阻尼弹簧滑动，贴合三指横滑手势且无回弹穿帮
+        { _args = [ (toLua { leaf =       "workspaces"; enabled = true; speed = 3.6; spring = "macSpringWorkspace"; style = "slide"; }) ]; }
+        { _args = [ (toLua { leaf =     "workspacesIn"; enabled = true; speed = 3.6; spring = "macSpringWorkspace"; style = "slide"; }) ]; }
+        { _args = [ (toLua { leaf =    "workspacesOut"; enabled = true; speed = 3.6; spring = "macSpringWorkspace"; style = "slide"; }) ]; }
+        { _args = [ (toLua { leaf = "specialWorkspace"; enabled = true; speed = 3.6; spring = "macSpringWorkspace"; style = "slidevert"; }) ]; }
+
+        { _args = [ (toLua { leaf =       "zoomFactor"; enabled = true; speed =   4; spring =      "macSpringMove"; }) ]; }
       ];
 
 
@@ -191,7 +207,7 @@ in
         { _args = [ "SUPER + COMMA" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg settings-toggle')") ]; }
 
         { _args = [ "SUPER + SHIFT + A" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('${screenshotRegion}')") ]; }
-        { _args = [ "SUPER + L" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg session lock')") ]; }
+        { _args = [ "SUPER + ESCAPE" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg session lock')") ]; }
         { _args = [ "SUPER + SHIFT + Q" (lib.generators.mkLuaInline "hl.dsp.exit()") ]; }
 
         { _args = [ "SUPER + 1" (lib.generators.mkLuaInline "hl.dsp.focus({ workspace = '1' })") ]; }

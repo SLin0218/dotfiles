@@ -16,6 +16,9 @@
             j = "down";
             k = "up";
             l = "right";
+            space = "C-space";
+            "]" = "C-tab";
+            "[" = "C-S-tab";
           };
         };
       };
