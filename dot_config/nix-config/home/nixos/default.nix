@@ -1,6 +1,7 @@
 {
   inputs,
   config,
+  lib,
   pkgs,
   ...
 }:
@@ -20,7 +21,7 @@
     homeDirectory = "/home/lin";
   };
 
-  home.packages = with pkgs; [
+  home.packages = lib.filter (p: p != null) (with pkgs; [
     # gui
     inkscape
     wechat
@@ -29,7 +30,7 @@
     qoder-cli-cn
     qoder-cn
 
-    jadx
+    (if stdenv.hostPlatform.system == "x86_64-linux" then jadx else null)
     frida-tools
 
     # linux cli
@@ -46,7 +47,7 @@
     libsecret
     pinentry-qt
     pinentry-fprint-ui
-  ];
+  ]);
 
   home.sessionVariables = {
     _JAVA_AWT_WM_NONREPARENTING = "1";

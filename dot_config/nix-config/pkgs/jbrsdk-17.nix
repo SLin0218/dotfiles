@@ -15,7 +15,8 @@ let
     };
   };
 
-  srcAttrs = srcs.${system} or (throw "Unsupported system architecture: ${system}");
+  hasSrc = builtins.hasAttr system srcs;
+  srcAttrs = srcs.${system};
 
   # 保持原始 JBR 17 二进制文件不被 patchelf 修改
   jbrRaw = stdenv.mkDerivation rec {
@@ -42,7 +43,9 @@ let
   };
 
 in
-if stdenv.hostPlatform.isDarwin then
+if !hasSrc then
+  pkgs.openjdk17
+else if stdenv.hostPlatform.isDarwin then
   jbrRaw
 else
   # 在 Linux 下使用 FHS 环境包装，解决 autoPatchelfHook 破坏 libjimage.so 导致的 SIGSEGV 崩溃

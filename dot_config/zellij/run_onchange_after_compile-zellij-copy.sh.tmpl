@@ -1,5 +1,9 @@
 {{- if ne .chezmoi.os "windows" -}}
 #!/bin/sh
 # zellij-copy.c hash: {{ include "dot_config/zellij/zellij-copy.c" | sha256sum }}
-gcc -O2 -s -o "{{ .chezmoi.homeDir }}/.config/zellij/zellij-copy" "{{ .chezmoi.homeDir }}/.config/zellij/zellij-copy.c"
+EXTRA_LDFLAGS=""
+if [ -e /lib64/ld-linux-x86-64.so.2 ]; then
+    EXTRA_LDFLAGS="-Wl,--dynamic-linker=/lib64/ld-linux-x86-64.so.2"
+fi
+gcc -O2 -s $EXTRA_LDFLAGS -o "{{ .chezmoi.homeDir }}/.config/zellij/zellij-copy" "{{ .chezmoi.homeDir }}/.config/zellij/zellij-copy.c"
 {{- end }}

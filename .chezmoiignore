@@ -59,3 +59,18 @@ Library
 .local/keyd
 
 {{ end }}
+
+###############################
+#             WSL             #
+###############################
+{{- $isWSL := false }}
+{{- if eq .chezmoi.os "linux" }}
+{{-   if (.chezmoi.kernel.osrelease | lower | contains "microsoft") }}
+{{-     $isWSL = true }}
+{{-   end }}
+{{- end }}
+{{ if not $isWSL }}
+
+.local/bin/win2wsl
+
+{{ end }}

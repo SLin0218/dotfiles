@@ -4,6 +4,7 @@
   (final: prev:
     let
       isLinux = prev.stdenv.hostPlatform.isLinux;
+      isX86Linux = prev.stdenv.hostPlatform.system == "x86_64-linux";
       localPkgs = import ../pkgs prev;
 
       # Linux 专属包和重载
@@ -11,7 +12,12 @@
         google-antigravity-cli = if inputs ? antigravity-nix && inputs.antigravity-nix.packages ? ${prev.stdenv.hostPlatform.system}
                                  then inputs.antigravity-nix.packages.${prev.stdenv.hostPlatform.system}.google-antigravity-cli
                                  else null;
-        inherit (localPkgs) wechat qoder-cn tproxy pinentry-fprint-ui;
+        antigravity-ide-fhs = if inputs ? antigravity-nix && inputs.antigravity-nix.packages ? ${prev.stdenv.hostPlatform.system}
+                              then inputs.antigravity-nix.packages.${prev.stdenv.hostPlatform.system}.google-antigravity-ide
+                              else (prev.antigravity-ide-fhs or null);
+        inherit (localPkgs) tproxy pinentry-fprint-ui;
+        wechat = if isX86Linux then localPkgs.wechat else null;
+        qoder-cn = if isX86Linux then localPkgs.qoder-cn else null;
         joker = prev.joker.overrideAttrs (oldAttrs: {
           proxyVendor = true;
           vendorHash = "sha256-4wPiuX3SsLAkvKevptgVAKdg7MR2QdouqiB+FKqdZPM=";

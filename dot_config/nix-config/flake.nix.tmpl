@@ -21,6 +21,16 @@
     noctalia = {
       url = "github:noctalia-dev/noctalia/cachix";
     };
+
+    aurora = {
+      url = "github:aurora-silicon/nixos-aurora/channel-testing";
+    };
+
+    # 临时引入 aura 1.0.0b21 修复 M5 Pro (T6050) 27.2 (26B123) GPU 固件识别
+    # 等 channel-testing 升级到 aura >= 1.0.0b21 后可移除此输入和下方 m1n1 覆写
+    aurora-main = {
+      url = "github:aurora-silicon/nixos-aurora/0a9a721a5428dc4b12a0fb8937a70c16b1db4de0";
+    };
 {{- end }}
 {{- end }}
 
@@ -113,6 +123,46 @@
               home-manager.users.lin = {
                 imports = [
                   ./home/nixos
+                  inputs.catppuccin.homeModules.catppuccin
+                  inputs.noctalia.homeModules.default
+                ];
+              };
+              home-manager.extraSpecialArgs = { inherit inputs; };
+            }
+          ];
+        };
+
+        aurora = inputs.aurora.inputs.nixpkgs.lib.nixosSystem {
+          system = "aarch64-linux";
+          specialArgs = { inherit inputs; };
+          modules = [
+            inputs.aurora.inputs.apple-silicon.nixosModules.default
+            inputs.aurora.nixosModules.default
+            inputs.aurora.nixosModules.image
+            inputs.aurora.nixosModules.installed
+
+            {
+              nixpkgs.overlays = [
+                inputs.aurora.inputs.apple-silicon.overlays.default
+                inputs.aurora.overlays.default
+                (final: prev: {
+                  m1n1 = inputs.aurora-main.packages.aarch64-linux.aura;
+                })
+              ] ++ overlays;
+            }
+
+            ./platforms/aurora/configuration.nix
+            ./hosts/aurora
+
+            inputs.home-manager.nixosModules.home-manager
+            {
+              home-manager.useGlobalPkgs = true;
+              home-manager.useUserPackages = true;
+              home-manager.backupFileExtension = "backup";
+              home-manager.users.lin = {
+                imports = [
+                  ./home/nixos
+                  ./hosts/aurora/home.nix
                   inputs.catppuccin.homeModules.catppuccin
                   inputs.noctalia.homeModules.default
                 ];
