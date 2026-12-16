@@ -6,7 +6,7 @@
     ;; -*- lexical-binding: t; -*-
     (setq nix-librime-path "${pkgs.librime}")
     (setq nix-rime-data-dir "${pkgs.rime-data}")
-    (setq nix-emacs-dir "${pkgs.emacs-pgtk}")
+    (setq nix-emacs-dir "${pkgs.neomacs}")
     (setq nix-jbrsdk-path "${pkgs.jbrsdk-17}")
     (setq nix-openjdk21-path "${pkgs.openjdk21}")
     (setq nix-openjdk25-path "${pkgs.openjdk25}")
@@ -68,9 +68,9 @@
     (setq custom-file (expand-file-name "custom.el" user-emacs-directory))
   '';
 
-  # emacs-plus 使用 brew安装
+  # neomacs 在 macOS 上使用 brew cask 安装
   programs.emacs = {
     enable = !pkgs.stdenv.hostPlatform.isDarwin;
-    package = pkgs.emacs-pgtk;
+    package = pkgs.neomacs;
   };
 }

@@ -60,6 +60,11 @@
       url = "github:numtide/llm-agents.nix";
     };
 
+    # 不覆盖 nixpkgs，以直接命中官方 eval-exec.cachix.org 二进制缓存
+    neomacs = {
+      url = "github:eval-exec/neomacs";
+    };
+
   };
 
   outputs =

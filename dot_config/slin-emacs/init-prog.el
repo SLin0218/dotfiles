@@ -425,7 +425,7 @@
   (setq-default eglot-workspace-configuration
                 '((:pyright . (:python (:analysis (:completeFunctionParens t))))
                   (:java . (:autobuild (:enabled t)
-                                       :maxConcurrentBuilds 4
+                                       :maxConcurrentBuilds 2
                                        :edit (:validateAllOpenBuffersOnChanges :json-false)
                                        :import (:resourceFilters ["node_modules" "\\.git" "build" "bin" "target" "dist" ".gradle" ".metadata" ".settings" ".project" ".classpath"]
                                                                  :maven (:offline (:enabled :json-false) :downloadSources t :downloadJavadocs :json-false)
@@ -445,7 +445,8 @@
                                                                             "java.util.Objects.requireNonNullElse"]
                                                                            :importOrder ["java" "javax" "jakarta" "org" "com" ""]
                                                                            :guessMethodArguments t
-                                                                           :matchCase "off")
+                                                                           :matchCase "off"
+                                                                           :maxResults 50)
                                        :eclipse (:downloadSources t)
                                        :contentProvider (:preferred "fernflower")
                                        :decompiler (:fernflower (:bLineNumberTable "1"))))))
@@ -538,7 +539,10 @@
                                    (not (string-empty-p nix-openjdk21-path))
                                    (file-directory-p nix-openjdk21-path))
                               (expand-file-name (concat "bin/" java-exe-name) nix-openjdk21-path))
-                             (t nil))))
+                             (t nil)))
+                           (server-java-is-25
+                            (and server-java-executable
+                                 (string-match-p "jdk-?25\\|openjdk-?25" server-java-executable))))
                       (make-directory cache-dir t)
                       (let ((process-environment (if (and java-home (not (string-empty-p java-home)))
                                                      (cons (format "JAVA_HOME=%s" java-home)
@@ -559,10 +563,16 @@
                           "--jvm-arg=-Dfile.encoding=utf8"
                           "--jvm-arg=-XX:+UseG1GC"
                           "--jvm-arg=-XX:+UseStringDeduplication"
+                          "--jvm-arg=-XX:G1PeriodicGCInterval=60000"
+                          "--jvm-arg=-XX:MinHeapFreeRatio=15"
+                          "--jvm-arg=-XX:MaxHeapFreeRatio=30"
+                          "--jvm-arg=-XX:MaxMetaspaceSize=384m"
+                          ,@(when server-java-is-25
+                              '("--jvm-arg=-XX:+UseCompactObjectHeaders"))
                           "--jvm-arg=-Dsun.zip.disableMemoryMapping=true"
                           "--jvm-arg=-Dlog.level=WARNING"
-                          "--jvm-arg=-Xmx4G"
-                          "--jvm-arg=-Xms1G"
+                          "--jvm-arg=-Xms128m"
+                          "--jvm-arg=-Xmx1536m"
                           "--jvm-arg=-Xlog:disable"
                           "--jvm-arg=-Daether.dependencyCollector.impl=bf"
                           :initializationOptions

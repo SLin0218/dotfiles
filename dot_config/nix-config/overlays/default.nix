@@ -30,6 +30,9 @@
         qoder-cli-cn = if inputs ? llm-agents && inputs.llm-agents.packages ? ${prev.stdenv.hostPlatform.system}
                        then inputs.llm-agents.packages.${prev.stdenv.hostPlatform.system}.qoder-cli-cn
                        else null;
+        neomacs = if inputs ? neomacs && inputs.neomacs.packages ? ${prev.stdenv.hostPlatform.system}
+                  then inputs.neomacs.packages.${prev.stdenv.hostPlatform.system}.neomacs
+                  else null;
       };
     in
     commonOverlays // (if isLinux then linuxOverlays else {})

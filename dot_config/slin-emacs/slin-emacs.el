@@ -63,6 +63,10 @@
 (savehist-mode 1)
 
 ;; 4. 核心编辑与交互体系（同步即刻载入，保障编辑器外观与键位立即可用）
+;; 必须在任何包激活与安装（如 init-ui 中 treemacs-evil 安装编译时提前 require evil）之前设置，
+;; 否则 evil 会按默认值加载 evil-keybindings 并触发 evil-collection 警告
+(setq evil-want-integration t
+      evil-want-keybinding nil)
 (require 'init-package)      ; 包管理器初始化 (use-package / ELPA)
 ;; 加载本地或 chezmoi GPG 解密生成的敏感私密配置 (如 API Keys)
 (let ((secret-file (expand-file-name "init-secret.el" (file-name-directory (or load-file-name buffer-file-name "~/.config/slin-emacs/")))))

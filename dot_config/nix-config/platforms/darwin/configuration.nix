@@ -26,11 +26,16 @@
       substituters = [
         "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
         "https://cache.nixos.org"
+        "https://eval-exec.cachix.org"
       ];
       trusted-public-keys = [
         "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+        "eval-exec.cachix.org-1:xvopUI7X7+Vt1gaSsWJ0PQFPP66vs8v5iIaz6boxf64="
       ];
     };
+    extraOptions = ''
+      !include /Users/lin/.config/nix/access-tokens.conf
+    '';
     gc = {
       automatic = true;
       # 替代 dates = "weekly"; 规定在每周日 (Weekday = 0) 凌晨 3:00 执行
@@ -98,7 +103,7 @@
     ];
 
     taps = [
-      "d12frosted/emacs-plus"
+      "neomacs-core/tap"
       "jorgelbg/tap"
     ];
 
@@ -110,7 +115,7 @@
       "antigravity-cli"
       "brave-browser"
       "windows-app"
-      "emacs-plus-app@master"
+      "neomacs"
       "raycast"
       "capso"
     ];

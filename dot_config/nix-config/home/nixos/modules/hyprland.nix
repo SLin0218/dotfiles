@@ -61,6 +61,9 @@ in
               natural_scroll = true;
               scroll_factor = 0.5;
               clickfinger_behavior = true;
+              disable_while_typing = true;
+              tap_to_click = false;
+              tap_and_drag = false;
             };
             natural_scroll = false;
           };
@@ -118,17 +121,59 @@ in
           };
         }
         {
+          gestures = {
+            workspace_swipe_distance = 320;
+            workspace_swipe_cancel_ratio = 0.25;
+            workspace_swipe_min_speed_to_force = 15;
+            workspace_swipe_invert = true;
+          };
+        }
+        {
           xwayland = {
             force_zero_scaling = true;
           };
         }
       ];
 
-      gesture = {
-        fingers = 3;
-        direction = "horizontal";
-        action = "workspace";
-      };
+      gesture = [
+        # 三指左右滑：1:1 跟手切换工作区
+        {
+          fingers = 3;
+          direction = "horizontal";
+          action = "workspace";
+        }
+        # 三指上滑：打开 Noctalia 启动器
+        {
+          fingers = 3;
+          direction = "up";
+          action = lib.generators.mkLuaInline "function() hl.exec_cmd('noctalia msg panel-toggle launcher') end";
+        }
+        # 三指下滑：切换当前窗口伪全屏（最大化，保留顶部状态栏避免遮挡刘海）
+        {
+          fingers = 3;
+          direction = "down";
+          action = "fullscreen";
+          mode = "maximized";
+        }
+        # 四指上滑：打开 Noctalia 控制中心
+        {
+          fingers = 4;
+          direction = "up";
+          action = lib.generators.mkLuaInline "function() hl.exec_cmd('noctalia msg panel-toggle control-center') end";
+        }
+        # 四指下滑：切换当前窗口浮动
+        {
+          fingers = 4;
+          direction = "down";
+          action = "float";
+        }
+        # 三指捏合：光标缩放
+        {
+          fingers = 3;
+          direction = "pinch";
+          action = "cursor_zoom";
+        }
+      ];
 
       curve = [
         # 原生物理弹簧（Hyprland 0.57+）：类 macOS / iOS 阻尼质感
@@ -166,10 +211,10 @@ in
         { _args = [ (toLua { leaf =     "fadeLayersIn"; enabled = true; speed = 2.2; bezier =       "easeOutQuart"; }) ]; }
         { _args = [ (toLua { leaf =    "fadeLayersOut"; enabled = true; speed = 1.6; bezier =             "macOut"; }) ]; }
 
-        # 工作区：进出完全对称的临界阻尼弹簧滑动，贴合三指横滑手势且无回弹穿帮
-        { _args = [ (toLua { leaf =       "workspaces"; enabled = true; speed = 3.6; spring = "macSpringWorkspace"; style = "slide"; }) ]; }
-        { _args = [ (toLua { leaf =     "workspacesIn"; enabled = true; speed = 3.6; spring = "macSpringWorkspace"; style = "slide"; }) ]; }
-        { _args = [ (toLua { leaf =    "workspacesOut"; enabled = true; speed = 3.6; spring = "macSpringWorkspace"; style = "slide"; }) ]; }
+        # 工作区：改用高初速度的 Ease-Out 贝塞尔曲线（macOut），松手瞬间平滑承接手指惯性，避免 spring 从初速度 0 起跑导致的顿挫
+        { _args = [ (toLua { leaf =       "workspaces"; enabled = true; speed = 3.5; bezier = "macOut"; style = "slide"; }) ]; }
+        { _args = [ (toLua { leaf =     "workspacesIn"; enabled = true; speed = 3.5; bezier = "macOut"; style = "slide"; }) ]; }
+        { _args = [ (toLua { leaf =    "workspacesOut"; enabled = true; speed = 3.5; bezier = "macOut"; style = "slide"; }) ]; }
         { _args = [ (toLua { leaf = "specialWorkspace"; enabled = true; speed = 3.6; spring = "macSpringWorkspace"; style = "slidevert"; }) ]; }
 
         { _args = [ (toLua { leaf =       "zoomFactor"; enabled = true; speed =   4; spring =      "macSpringMove"; }) ]; }
@@ -181,7 +226,7 @@ in
         { _args = [ "SUPER + G" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} brave-browser brave\")") ]; }
         { _args = [ "SUPER + U" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} wechat wechat\")") ]; }
         { _args = [ "SUPER + Y" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} qqmusic qqmusic\")") ]; }
-        { _args = [ "SUPER + M" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} emacs emacs\")") ]; }
+        { _args = [ "SUPER + M" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} neomacs neomacs\")") ]; }
 
         { _args = [ "SUPER + Q" (lib.generators.mkLuaInline "hl.dsp.window.close({ window = 'activewindow' })") ]; }
         { _args = [ "SUPER + K" (lib.generators.mkLuaInline "hl.dsp.focus({ direction = 'u' })") ]; }
@@ -200,7 +245,8 @@ in
         { _args = [ "SHIFT + ALT + L" (lib.generators.mkLuaInline "hl.dsp.window.resize({ x =  50, y =   0, relative = true, window = 'activewindow' })") ]; }
 
 
-        { _args = [ "SUPER + F" (lib.generators.mkLuaInline "hl.dsp.window.fullscreen({ window = 'activewindow', action = 'toggle' })") ]; }
+        { _args = [ "SUPER + F" (lib.generators.mkLuaInline "hl.dsp.window.fullscreen({ window = 'activewindow', mode = 'maximized', action = 'toggle' })") ]; }
+        { _args = [ "SUPER + SHIFT + F" (lib.generators.mkLuaInline "hl.dsp.window.fullscreen({ window = 'activewindow', mode = 'fullscreen', action = 'toggle' })") ]; }
         { _args = [ "SUPER + SPACE" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg panel-toggle launcher')") ]; }
         { _args = [ "CTRL + SHIFT + V" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg panel-toggle clipboard')") ]; }
         { _args = [ "SUPER + S" (lib.generators.mkLuaInline "hl.dsp.exec_cmd('noctalia msg panel-toggle control-center')") ]; }
@@ -348,6 +394,12 @@ in
           monitor = "HDMI-A-1";
           persistent = true;
         }
+        # 伪全屏（maximized）时去掉边距，让窗口贴满顶栏下方整个区域
+        {
+          workspace = "f[1]";
+          gaps_out = 0;
+          gaps_in = 0;
+        }
       ];
 
       window_rule = [
@@ -382,6 +434,15 @@ in
           };
           float = true;
           size = "monitor_w*0.5625 monitor_h*0.85";
+        }
+        {
+          name = "Maximized no border and rounding";
+          match = {
+            float = false;
+            workspace = "f[1]";
+          };
+          border_size = 0;
+          rounding = 0;
         }
       ];
 
@@ -420,5 +481,73 @@ in
       ];
 
     };
+
+    # 单屏且当前工作区仅 1 个窗口时关闭高亮边框，仅在多屏或多窗口需要区分焦点时高亮
+    extraConfig = ''
+      do
+        local inactive_border = "rgba(595959aa)"
+        local last_highlighted = nil
+        local pending = false
+
+        local function update_active_border()
+          pending = false
+          local ok_m, monitors = pcall(hl.get_monitors)
+          if not ok_m or type(monitors) ~= "table" then return end
+
+          local should_highlight = #monitors > 1
+          if not should_highlight then
+            local ok_ws, ws = pcall(hl.get_active_workspace)
+            if ok_ws and ws then
+              local selector = ws.name or tostring(ws.id)
+              local ok_w, wins = pcall(hl.get_workspace_windows, selector)
+              local count = (ok_w and type(wins) == "table") and #wins or 0
+
+              local ok_sws, sws = pcall(hl.get_active_special_workspace)
+              if ok_sws and sws then
+                local ssel = sws.name or tostring(sws.id)
+                local ok_sw, swins = pcall(hl.get_workspace_windows, ssel)
+                if ok_sw and type(swins) == "table" then
+                  count = count + #swins
+                end
+              end
+
+              should_highlight = count > 1
+            end
+          end
+
+          if should_highlight ~= last_highlighted then
+            last_highlighted = should_highlight
+            hl.config({
+              general = {
+                col = {
+                  active_border = should_highlight and colors.lavender or inactive_border,
+                },
+              },
+            })
+          end
+        end
+
+        local function schedule_update()
+          if pending then return end
+          pending = true
+          hl.timer(update_active_border, { timeout = 150, type = "oneshot" })
+        end
+
+        for _, ev in ipairs({
+          "hyprland.start",
+          "monitor.added",
+          "monitor.removed",
+          "workspace.active",
+          "workspace.special_active",
+          "window.open",
+          "window.close",
+          "window.destroy",
+          "window.move_to_workspace",
+          "window.active",
+        }) do
+          hl.on(ev, schedule_update)
+        end
+      end
+    '';
   };
 }
