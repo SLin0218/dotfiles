@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <defs>
+    <linearGradient id="sCardBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#313244" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#181825" stop-opacity="0.58"/>
+    </linearGradient>
+    <linearGradient id="sCardStroke" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cdd6f4" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#cdd6f4" stop-opacity="0.04"/>
+    </linearGradient>
+</defs>
+
+  <rect x="8" y="8" width="56" height="56" rx="17" fill="url(#sCardBg)" stroke="url(#sCardStroke)" stroke-width="1.2"/>
+
+  <g fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 43.2 28.8 A 10.5 10.5 0 1 1 28.8 28.8" stroke="#cdd6f4"/>
+    <line x1="36" y1="24.5" x2="36" y2="35.5" stroke="#f38ba8"/>
+  </g>
+</svg>

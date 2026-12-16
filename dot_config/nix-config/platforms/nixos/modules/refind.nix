@@ -14,14 +14,34 @@ let
     variant = "mocha";
   };
 
+  # 将自定义 Catppuccin Mocha + Lavender 矢量图标在构建期精确栅格化为原生点对点分辨率
+  # 遵循 rEFInd 官方比例：selection_big = big_icon_size * 9/8 (288px)，selection_small = small_icon_size * 4/3 (96px)
+  customRefindIcons = pkgs.runCommand "refind-custom-icons"
+    {
+      nativeBuildInputs = [ pkgs.librsvg ];
+    }
+    ''
+      mkdir -p "$out/icons"
+
+      rsvg-convert -w 256 -h 256 ${./refind-icons/os_nixos.svg} -o "$out/icons/os_nixos.png"
+      rsvg-convert -w 256 -h 256 ${./refind-icons/os_win11.svg} -o "$out/icons/os_win11.png"
+      rsvg-convert -w 72 -h 72 ${./refind-icons/func_shutdown.svg} -o "$out/icons/func_shutdown.png"
+      rsvg-convert -w 72 -h 72 ${./refind-icons/func_reset.svg} -o "$out/icons/func_reset.png"
+      rsvg-convert -w 72 -h 72 ${./refind-icons/func_firmware.svg} -o "$out/icons/func_firmware.png"
+
+      rsvg-convert -w 288 -h 288 ${./refind-icons/selection_big.svg} -o "$out/selection_big.png"
+      rsvg-convert -w 96 -h 96 ${./refind-icons/selection_small.svg} -o "$out/selection_small.png"
+    '';
+
   refindConf = pkgs.writeText "refind.conf" ''
     # 0 表示不自动倒计时，一直等待选择 NixOS / Windows
     timeout 0
     resolution max
 
-    # 原生 256x256 超清图标点对点显示（适配 2560x1600 高分屏，零锯齿）
+    # 原生超清图标点对点显示（适配 2560x1600 高分屏，零锯齿）
+    # big 256 (+ selection 288 = 9/8), small 72 (+ selection 96 = 4/3)
     big_icon_size 256
-    small_icon_size 64
+    small_icon_size 72
     font fonts/ubuntu-mono-28.png
 
     # 仅显示下方手工配置的启动项，避免扫出历史残留 EFI 项
@@ -40,7 +60,7 @@ let
     }
 
     menuentry "Windows" {
-      icon /EFI/refind/themes/catppuccin/assets/mocha/icons/os_win10.png
+      icon /EFI/refind/themes/catppuccin/assets/mocha/icons/os_win11.png
       loader /EFI/Microsoft/Boot/bootmgfw.efi
     }
   '';
@@ -74,10 +94,11 @@ in
         cp -rf --no-preserve=mode,ownership "${refindBin}/refind/icons/"* "$REFIND_DIR/icons/"
         cp -f --no-preserve=mode,ownership "${refindBin}/fonts/ubuntu-mono-28.png" "$REFIND_DIR/fonts/ubuntu-mono-28.png"
 
-        # 2. 部署 Catppuccin Mocha 主题与声明式 refind.conf
+        # 2. 部署 Catppuccin Mocha 主题、自定义现代高清图标与声明式 refind.conf
         rm -rf "$THEME_DIR"
         mkdir -p "$THEME_DIR"
         cp -r --no-preserve=mode,ownership "${catppuccinRefind}/refind/"* "$THEME_DIR/"
+        cp -rf --no-preserve=mode,ownership "${customRefindIcons}/"* "$THEME_DIR/assets/mocha/"
         cp -f --no-preserve=mode,ownership "${refindConf}" "$REFIND_DIR/refind.conf"
 
         # 3. 自动确保 UEFI BootOrder 中 rEFInd 排在第一位（避免被 systemd-boot 覆盖）

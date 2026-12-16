@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="cardBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#313244" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#181825" stop-opacity="0.62"/>
+    </linearGradient>
+    <linearGradient id="cardStroke" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cdd6f4" stop-opacity="0.18"/>
+      <stop offset="50%" stop-color="#cdd6f4" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#cdd6f4" stop-opacity="0.04"/>
+    </linearGradient>
+    <filter id="logoShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#11111b" flood-opacity="0.45"/>
+    </filter>
+
+    <linearGradient id="winGrad" x1="76" y1="76" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#89dceb"/>
+      <stop offset="45%" stop-color="#74c7ec"/>
+      <stop offset="78%" stop-color="#89b4fa"/>
+      <stop offset="100%" stop-color="#b4befe"/>
+    </linearGradient>
+    <linearGradient id="paneSheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="24" y="24" width="208" height="208" rx="44" fill="url(#cardBg)" stroke="url(#cardStroke)" stroke-width="1.5"/>
+
+  <g filter="url(#logoShadow)">
+    <rect x="76" y="76" width="48" height="48" rx="6" fill="url(#winGrad)"/>
+    <rect x="132" y="76" width="48" height="48" rx="6" fill="url(#winGrad)"/>
+    <rect x="76" y="132" width="48" height="48" rx="6" fill="url(#winGrad)"/>
+    <rect x="132" y="132" width="48" height="48" rx="6" fill="url(#winGrad)"/>
+    <rect x="76" y="76" width="48" height="48" rx="6" fill="url(#paneSheen)"/>
+    <rect x="132" y="76" width="48" height="48" rx="6" fill="url(#paneSheen)"/>
+    <rect x="76" y="132" width="48" height="48" rx="6" fill="url(#paneSheen)"/>
+    <rect x="132" y="132" width="48" height="48" rx="6" fill="url(#paneSheen)"/>
+  </g>
+</svg>

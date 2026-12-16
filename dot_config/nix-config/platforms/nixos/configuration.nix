@@ -26,9 +26,8 @@
   boot.extraModprobeConfig = ''
     options dell_smm_hwmon ignore_dmi=1
 
-    # 允许 Intel HDA / SOF 音频控制器进入低功耗 D3 状态，避免阻塞 Alder Lake s2idle (S0ix) 深度待机
+    # 允许 Intel HDA 音频控制器进入低功耗 D3 状态，避免阻塞 Alder Lake s2idle (S0ix) 深度待机
     options snd-hda-intel power_save=1 power_save_controller=Y
-    options snd-sof dsp_bypass=0
   '';
 
   environment.sessionVariables = {

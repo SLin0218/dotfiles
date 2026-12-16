@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="cardBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#313244" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#181825" stop-opacity="0.62"/>
+    </linearGradient>
+    <linearGradient id="cardStroke" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cdd6f4" stop-opacity="0.18"/>
+      <stop offset="50%" stop-color="#cdd6f4" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#cdd6f4" stop-opacity="0.04"/>
+    </linearGradient>
+    <filter id="logoShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#11111b" flood-opacity="0.45"/>
+    </filter>
+
+    <linearGradient id="nixLight" gradientUnits="userSpaceOnUse" x1="271" y1="-704" x2="361" y2="-549">
+      <stop offset="0%" stop-color="#89dceb"/>
+      <stop offset="50%" stop-color="#74c7ec"/>
+      <stop offset="100%" stop-color="#89b4fa"/>
+    </linearGradient>
+    <linearGradient id="nixDark" gradientUnits="userSpaceOnUse" x1="280" y1="-709" x2="368" y2="-553">
+      <stop offset="0%" stop-color="#b4befe"/>
+      <stop offset="55%" stop-color="#9aa8fb"/>
+      <stop offset="100%" stop-color="#89b4fa"/>
+    </linearGradient>
+    <path id="nixArmLight" d="m 309.54892,-710.38827 122.19683,211.67512 -56.15706,0.5268 -32.6236,-56.8692 -32.85645,56.5653 -27.90237,-0.011 -14.29086,-24.6896 46.81047,-80.4901 -33.22946,-57.8257 z" fill="url(#nixLight)"/>
+    <path id="nixArmDark" d="m 309.54892,-710.38827 122.19683,211.67512 -56.15706,0.5268 -32.6236,-56.8692 -32.85645,56.5653 -27.90237,-0.011 -14.29086,-24.6896 46.81047,-80.4901 -33.22946,-57.8256 z" fill="url(#nixDark)"/>
+  </defs>
+
+  <rect x="24" y="24" width="208" height="208" rx="44" fill="url(#cardBg)" stroke="url(#cardStroke)" stroke-width="1.5"/>
+
+  <g filter="url(#logoShadow)" transform="translate(63.8, 63.8) scale(0.256)">
+    <g transform="translate(-156.41121, 966.49523)">
+      <use xlink:href="#nixArmLight" transform="rotate(60, 407.25, -715.8)"/>
+      <use xlink:href="#nixArmLight" transform="rotate(-60, 407.25, -715.8)"/>
+      <use xlink:href="#nixArmLight" transform="rotate(180, 407.25, -715.8)"/>
+      <use xlink:href="#nixArmDark"/>
+      <use xlink:href="#nixArmDark" transform="rotate(120, 407.25, -715.8)"/>
+      <use xlink:href="#nixArmDark" transform="rotate(-120, 407.25, -715.8)"/>
+    </g>
+  </g>
+</svg>

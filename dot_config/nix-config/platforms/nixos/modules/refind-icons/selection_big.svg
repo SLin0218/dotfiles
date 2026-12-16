@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="288" viewBox="0 0 288 288">
+  <defs>
+    <linearGradient id="selFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#45475a" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#313244" stop-opacity="0.88"/>
+    </linearGradient>
+    <linearGradient id="selBorder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b4befe"/>
+      <stop offset="50%" stop-color="#89b4fa"/>
+      <stop offset="100%" stop-color="#cba6f7"/>
+    </linearGradient>
+    <linearGradient id="pillGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#89b4fa"/>
+      <stop offset="50%" stop-color="#b4befe"/>
+      <stop offset="100%" stop-color="#cba6f7"/>
+    </linearGradient>
+    <filter id="outerGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <filter id="pillGlow" x="-40%" y="-220%" width="180%" height="540%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <!-- Ambient soft lavender halo -->
+  <rect x="38" y="38" width="212" height="212" rx="46" fill="none" stroke="#b4befe" stroke-width="6" opacity="0.28" filter="url(#outerGlow)"/>
+  <!-- Elevated card backing + crisp gradient border -->
+  <rect x="38" y="38" width="212" height="212" rx="46" fill="url(#selFill)" stroke="url(#selBorder)" stroke-width="2.5"/>
+  <!-- Bottom focus indicator pill -->
+  <rect x="116" y="264" width="56" height="4.5" rx="2.25" fill="url(#pillGrad)" filter="url(#pillGlow)"/>
+</svg>
