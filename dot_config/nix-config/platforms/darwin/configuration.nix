@@ -26,11 +26,9 @@
       substituters = [
         "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
         "https://cache.nixos.org"
-        "https://eval-exec.cachix.org"
       ];
       trusted-public-keys = [
         "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-        "eval-exec.cachix.org-1:xvopUI7X7+Vt1gaSsWJ0PQFPP66vs8v5iIaz6boxf64="
       ];
     };
     extraOptions = ''
@@ -103,7 +101,7 @@
     ];
 
     taps = [
-      "neomacs-core/tap"
+      "d12frosted/emacs-plus"
       "jorgelbg/tap"
     ];
 
@@ -115,7 +113,7 @@
       "antigravity-cli"
       "brave-browser"
       "windows-app"
-      "neomacs"
+      "emacs-plus-app@master"
       "raycast"
       "capso"
     ];

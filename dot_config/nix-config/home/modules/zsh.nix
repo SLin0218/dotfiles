@@ -23,11 +23,6 @@
         source "''${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-''${(%):-%n}.zsh"
       fi
 
-      # 导出 Nix-LD 动态库路径供 Java JNI / 外部二进制使用
-      if [[ -n "$NIX_LD_LIBRARY_PATH" ]]; then
-        export LD_LIBRARY_PATH="$NIX_LD_LIBRARY_PATH''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-      fi
-
       # 修正 vi 模式下的 backspace 行为
       bindkey '^?' backward-delete-char
 

@@ -226,7 +226,7 @@ in
         { _args = [ "SUPER + G" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} brave-browser brave\")") ]; }
         { _args = [ "SUPER + U" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} wechat wechat\")") ]; }
         { _args = [ "SUPER + Y" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} qqmusic qqmusic\")") ]; }
-        { _args = [ "SUPER + M" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} neomacs neomacs\")") ]; }
+        { _args = [ "SUPER + M" (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${toggleApp} emacs emacs\")") ]; }
 
         { _args = [ "SUPER + Q" (lib.generators.mkLuaInline "hl.dsp.window.close({ window = 'activewindow' })") ]; }
         { _args = [ "SUPER + K" (lib.generators.mkLuaInline "hl.dsp.focus({ direction = 'u' })") ]; }

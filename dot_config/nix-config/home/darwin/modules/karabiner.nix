@@ -180,7 +180,7 @@ let
           }
           {
             key = "m";
-            app = "neomacs";
+            app = "Emacs";
           }
           {
             key = "b";
@@ -205,10 +205,7 @@ let
     kitty = [ "^net\\.kovidgoyal\\.kitty$" ];
     wezterm = [ "^com\\.github\\.wez\\.wezterm$" ];
     alacritty = [ "^org\\.alacritty$" ];
-    emacs = [
-      "^org\\.gnu\\.Emacs$"
-      "^org\\.neomacs$"
-    ];
+    emacs = [ "^org\\.gnu\\.Emacs$" ];
     raycast = [ "^com\\.raycast\\.macos$" ];
     welink = [ "^com\\.huawei\\.cloud\\.welink$" ];
   };
