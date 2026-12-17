@@ -4,6 +4,7 @@
 
   imports = [
     ./modules/mihomo.nix
+    ./modules/defaults.nix
   ];
 
   # List packages installed in system profile. To search by name, run:
