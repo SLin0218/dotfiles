@@ -60,12 +60,16 @@
                                               (and (file-executable-p mason-bin) mason-bin))
                                             "jdtls")))
                            (java-exe-name (if (eq system-type 'windows-nt) "java.exe" "java"))
-                           (java-home (and (boundp 'nix-jbrsdk-path)
-                                           (stringp nix-jbrsdk-path)
-                                           (not (string-empty-p nix-jbrsdk-path))
-                                           (if (file-directory-p nix-jbrsdk-path)
-                                               nix-jbrsdk-path
-                                             (file-name-directory (directory-file-name (file-name-directory nix-jbrsdk-path))))))
+                           ;; 优先使用当前项目 envrc / 环境变量提供的 JAVA_HOME，再回退到全局 nix-jbrsdk-path
+                           (env-java-home (let ((jh (getenv "JAVA_HOME")))
+                                            (and jh (not (string-empty-p jh)) (file-directory-p jh) jh)))
+                           (java-home (or env-java-home
+                                          (and (boundp 'nix-jbrsdk-path)
+                                               (stringp nix-jbrsdk-path)
+                                               (not (string-empty-p nix-jbrsdk-path))
+                                               (if (file-directory-p nix-jbrsdk-path)
+                                                   nix-jbrsdk-path
+                                                 (file-name-directory (directory-file-name (file-name-directory nix-jbrsdk-path)))))))
                            (java-bin (and java-home
                                           (expand-file-name "bin" java-home)))
                            (server-java-executable

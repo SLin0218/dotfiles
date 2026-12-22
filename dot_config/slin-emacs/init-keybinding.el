@@ -163,6 +163,12 @@
   (evil-define-key 'normal 'global (kbd "<leader>pf") 'project-find-file)
   (evil-define-key 'normal 'global (kbd "<leader>pd") 'project-dired)
   (evil-define-key 'normal 'global (kbd "<leader>pb") 'project-switch-to-buffer)
+  ;; Envrc / direnv 项目环境管理 (SPC E i/a/d/r/l)
+  (evil-define-key 'normal 'global (kbd "<leader>Ei") 'slin/envrc-init)
+  (evil-define-key 'normal 'global (kbd "<leader>Ea") 'envrc-allow)
+  (evil-define-key 'normal 'global (kbd "<leader>Ed") 'envrc-deny)
+  (evil-define-key 'normal 'global (kbd "<leader>Er") 'envrc-reload)
+  (evil-define-key 'normal 'global (kbd "<leader>El") 'envrc-show-log)
 
   ;; Git diff-hl 跳转
   (evil-define-key 'normal 'global (kbd "<leader>vn") 'diff-hl-next-hunk)
