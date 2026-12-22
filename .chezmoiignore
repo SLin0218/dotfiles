@@ -1,5 +1,7 @@
 # -*- mode: gitignore-mode -*-
 # vim: set ft=gitignore.gotmpl:
+README.md
+
 ###############################
 #           Windows           #
 ###############################
