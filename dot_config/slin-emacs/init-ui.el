@@ -8,7 +8,7 @@
 
 ;;; Code:
 
-(eval-when-compile (require 'evil))
+(eval-when-compile (require 'evil nil t))
 
 (global-display-line-numbers-mode 1)     ; 行号显示
 (global-hl-line-mode 1)                  ; 高亮当前光标行

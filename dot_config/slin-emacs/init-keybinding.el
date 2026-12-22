@@ -7,7 +7,7 @@
 
 ;;; Code:
 
-(eval-when-compile (require 'evil))
+(eval-when-compile (require 'evil nil t))
 
 ;; macOS 修饰键定义 (Command -> Meta, Option -> Super)
 (when (eq system-type 'darwin)

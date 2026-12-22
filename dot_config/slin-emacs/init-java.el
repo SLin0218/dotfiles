@@ -6,7 +6,7 @@
 
 ;;; Code:
 
-(eval-when-compile (require 'evil))
+(eval-when-compile (require 'evil nil t))
 
 (require 'cl-lib)
 

@@ -7,7 +7,7 @@
 
 ;;; Code:
 
-(eval-when-compile (require 'evil))
+(eval-when-compile (require 'evil nil t))
 
 (defun my/current-month-agenda-files ()
   "获取当前活动的 Agenda 文件列表：

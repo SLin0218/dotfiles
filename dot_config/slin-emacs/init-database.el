@@ -10,7 +10,7 @@
 
 ;;; Code:
 
-(eval-when-compile (require 'evil))
+(eval-when-compile (require 'evil nil t))
 
 (setq clutch-connection-alist
       '(("pg-dev-rx-plm"  . (:backend pg    :profile-entry "pg/dev/rx-plm"))

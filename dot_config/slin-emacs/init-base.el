@@ -8,7 +8,7 @@
 
 ;;; Code:
 
-(eval-when-compile (require 'evil))
+(eval-when-compile (require 'evil nil t))
 
 ;; 现代撤销/重做体系
 (use-package undo-fu)
@@ -17,7 +17,7 @@
 (use-package undo-fu-session
   :hook (after-init . undo-fu-session-global-mode)
   :config
-  (setq undo-fu-session-incompatible-files '("/COMMIT_EDITMSG\'" "/git-rebase-todo\'")))
+  (setq undo-fu-session-incompatible-files '("/COMMIT_EDITMSG\\'" "/git-rebase-todo\\'")))
 
 ;; 按需唤起的可视化撤销树 (轻量无侵入)
 (use-package vundo
@@ -610,7 +610,7 @@
   :ensure nil
   :custom
   (recentf-auto-cleanup 'never)
-  (recentf-max-saved-items 100)
+  (recentf-max-saved-items 500)
   (recentf-exclude '("/tmp/" "/ssh:" "\\.git/" "/elpa/" "eglot-jdtls-sources"))
   :init
   (recentf-mode 1))

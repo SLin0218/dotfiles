@@ -17,8 +17,14 @@
             (setq gc-cons-threshold (* 64 1024 1024) ; 恢复到日常 64MB，减少打字与补全卡顿
                   gc-cons-percentage 0.1
                   file-name-handler-alist default-file-name-handler-alist)
-            ;; 空闲 5 秒时自动执行垃圾回收，保证交互过程中零微小掉帧
-            (run-with-idle-timer 5 t #'garbage-collect)
+            ;; 仅在所有窗口失焦时执行一次 GC，避免定时循环 GC 在恢复输入瞬间造成顿挫
+            (add-function :after after-focus-change-function
+                          (lambda ()
+                            (when (let ((focused nil))
+                                    (dolist (f (frame-list) (not focused))
+                                      (when (frame-focus-state f)
+                                        (setq focused t))))
+                              (garbage-collect))))
             (when (fboundp 'menu-bar-mode) (menu-bar-mode -1))
             (when (fboundp 'tool-bar-mode) (tool-bar-mode -1))
             (when (fboundp 'scroll-bar-mode) (scroll-bar-mode -1))))
