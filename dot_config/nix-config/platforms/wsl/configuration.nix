@@ -140,6 +140,15 @@
     "L+ %t/wayland-0.lock - - - - /mnt/wslg/runtime-dir/wayland-0.lock"
   ];
 
+  # 保留 WSL /init 提供的 wslinfo / mount.drvfs 软链，避免 usr-merge 迁移 /bin 后缺失导致 PFW 等工具无法识别运行中的 WSL VM
+  system.activationScripts.wslBinLinks = {
+    deps = [ "populateBin" ];
+    text = ''
+      ln -sf /init /bin/wslinfo
+      ln -sf /init /bin/mount.drvfs
+    '';
+  };
+
   programs = {
     zsh.enable = true;
     dconf.enable = true;

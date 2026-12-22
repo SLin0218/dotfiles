@@ -34,6 +34,7 @@
       qoder-cli-cn
       qoder-cn
       qqmusic
+      drawio
     ];
   };
 
