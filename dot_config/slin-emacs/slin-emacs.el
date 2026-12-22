@@ -83,6 +83,7 @@
 
 (autoload 'my/org-agenda-view "init-org" "Org agenda view" t)
 (autoload 'my/org-agenda-month-view "init-org" "Org agenda month view" t)
+(with-eval-after-load 'org-capture (require 'init-org))
 
 ;; 6. 加载本地自定义变量文件
 (when (and custom-file (file-exists-p custom-file))

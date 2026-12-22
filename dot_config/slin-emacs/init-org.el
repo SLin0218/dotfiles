@@ -93,6 +93,7 @@
 ;; 在顶层挂载 org-mode-hook 钩子 (确保在打开 Org 文件前已被注册)
 (add-hook 'org-mode-hook
           (lambda ()
+            (setq-local line-spacing 0.25)
             (local-set-key (kbd "RET") #'my/org-dwim-at-point)
             (local-set-key (kbd "<return>") #'my/org-dwim-at-point)
             (when (bound-and-true-p evil-mode)
@@ -167,7 +168,6 @@
           (:exports . "code")
           (:results . "replace")))
 
-  (setq line-spacing 0.25)
   (setq org-use-property-inheritance t)
   (setq org-enforce-todo-dependencies t) ; 子任务阻塞父任务
   (setq org-agenda-todo-list-sublevels t)
@@ -540,6 +540,31 @@
   "直接一键呼出当月所有任务全景视图."
   (interactive)
   (org-agenda nil "m"))
+
+;; ---------------------------------------------------------------------------
+;; Org Capture 快速收集入口 (一键记录任务 / 当月日志 / 灵感笔记)
+;; ---------------------------------------------------------------------------
+(defun slin/org-current-month-log-file ()
+  "返回当月 Org 日志文件路径 ~/org/agenda/logs/YYYY-MM.org 并确保目录存在。"
+  (let ((dir (expand-file-name "~/org/agenda/logs/")))
+    (unless (file-directory-p dir)
+      (make-directory dir t))
+    (expand-file-name (format-time-string "%Y-%m.org") dir)))
+
+(with-eval-after-load 'org-capture
+  (setq org-capture-templates
+        '(("t" "工作任务 (task.org)" entry
+           (file "~/org/agenda/task.org")
+           "** TODO %?\nSCHEDULED: %t\n"
+           :empty-lines 1)
+          ("l" "当月工作日志 (logs/YYYY-MM.org)" entry
+           (file+olp+datetree slin/org-current-month-log-file)
+           "* TODO %?\nSCHEDULED: %t\n"
+           :empty-lines 1)
+          ("n" "快速灵感与笔记 (index.org)" entry
+           (file "~/org/index.org")
+           "* %?\n%U\n"
+           :empty-lines 1))))
 
 
 (defun slin/setup-org-agenda-ui ()

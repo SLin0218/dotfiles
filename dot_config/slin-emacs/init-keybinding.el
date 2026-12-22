@@ -120,10 +120,12 @@
   (global-set-key (kbd "<f10>") 'dape-next)
   (global-set-key (kbd "<f11>") 'dape-step-in)
   (global-set-key (kbd "<f12>") 'dape-step-out)
-  ;; Org Agenda 日程与任务看板
+  ;; Org Agenda 与快速收集 (Capture)
   (evil-define-key 'normal 'global (kbd "<leader>oa") 'org-agenda)
+  (evil-define-key 'normal 'global (kbd "<leader>oc") 'org-capture)
   (evil-define-key 'normal 'global (kbd "<leader>oz") 'my/org-agenda-view)
   (evil-define-key 'normal 'global (kbd "<leader>om") 'my/org-agenda-month-view)
+  (global-set-key (kbd "C-c c") #'org-capture)
 
   ;; 内置终端 (Eat，调用 *-other-window 走 pop-to-buffer 以进入底部 popper 抽屉)
   (evil-define-key 'normal 'global (kbd "<leader>ot") 'eat-project-other-window)
