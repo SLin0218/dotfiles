@@ -327,8 +327,20 @@
 (add-hook 'server-after-make-frame-hook #'slin/daemon-restore-frame-tabs)
 
 ;; ---------------------------------------------------------------------------
-;; 按项目环境变量隔离 (Envrc / Direnv)
+;; 5. 内置高性能终端 (Eat) 与按项目环境变量隔离 (Envrc / Direnv)
 ;; ---------------------------------------------------------------------------
+;; 纯 Elisp 终端模拟器，无需编译 C 模块，与 project.el / popper 无缝协作
+(use-package eat
+  :defer t
+  :commands (eat eat-other-window eat-project eat-project-other-window)
+  :custom
+  (eat-kill-buffer-on-exit t)
+  (eat-enable-yank-to-terminal t)
+  :config
+  (add-hook 'eat-mode-hook (lambda () (display-line-numbers-mode -1)))
+  (with-eval-after-load 'eshell
+    (eat-eshell-mode 1)))
+
 ;; 项目级 direnv 环境变量隔离（按项目 .envrc 自动切换 JDK/Node/Python/PATH）
 ;; 注意：envrc-global-mode 必须在 emacs-startup-hook 较晚阶段开启（depth 90），
 ;; 确保 envrc 挂载在 major-mode 钩子最前端，早于 eglot-ensure 读取项目环境变量。

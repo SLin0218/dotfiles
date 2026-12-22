@@ -120,6 +120,10 @@
   (evil-define-key 'normal 'global (kbd "<leader>oa") 'org-agenda)
   (evil-define-key 'normal 'global (kbd "<leader>oz") 'my/org-agenda-view)
   (evil-define-key 'normal 'global (kbd "<leader>om") 'my/org-agenda-month-view)
+
+  ;; 内置终端 (Eat，调用 *-other-window 走 pop-to-buffer 以进入底部 popper 抽屉)
+  (evil-define-key 'normal 'global (kbd "<leader>ot") 'eat-project-other-window)
+  (evil-define-key 'normal 'global (kbd "<leader>oT") 'eat-other-window)
   ;; 代码格式化与 Quickfix / Code Actions
   (evil-define-key 'normal 'global (kbd "<leader>fm") 'my/format-buffer)
   (evil-define-key 'normal 'global (kbd "<leader>da") 'eglot-code-actions)
@@ -139,6 +143,10 @@
   (evil-define-key 'normal 'global (kbd "<leader>wh") 'evil-window-left)
   (evil-define-key 'normal 'global (kbd "<leader>wq") 'delete-window)
   (evil-define-key 'normal 'global (kbd "<leader>ww") 'delete-other-windows)
+  (evil-define-key 'normal 'global (kbd "<leader>wu") 'winner-undo)
+  (evil-define-key 'normal 'global (kbd "<leader>wU") 'winner-redo)
+  (evil-define-key 'normal 'global (kbd "<leader>wp") 'popper-toggle)
+  (evil-define-key 'normal 'global (kbd "<leader>wP") 'popper-cycle)
 
   ;; 文件标签页 (tab-line) 与目录浏览操作
   (evil-define-key 'normal 'global (kbd "<leader>op") 'project-dired)

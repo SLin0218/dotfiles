@@ -187,7 +187,8 @@
   (tab-line-exclude-modes
    '(completion-list-mode helpful-mode help-mode
                    messages-buffer-mode special-mode magit-mode magit-status-mode
-                   vterm-mode eshell-mode compilation-mode dape-repl-mode
+                   vterm-mode eat-mode eshell-mode compilation-mode dape-repl-mode
+                   grep-mode occur-mode flymake-diagnostics-buffer-mode embark-collect-mode
                    clutch-result-mode clutch-record-mode clutch-plan-mode
                    clutch-describe-mode clutch-er-mode))
   :config
@@ -394,6 +395,133 @@
           (apply orig-fn args))
       (apply orig-fn args)))
   (advice-add 'dimmer-process-all :around #'slin/dimmer-process-all-in-selected-window))
+
+;; ---------------------------------------------------------------------------
+;; 窗口布局历史与底部弹窗抽屉治理 (Winner + Popper)
+;; ---------------------------------------------------------------------------
+;; 内置窗口布局撤销/重做 (C-c <left>/<right> 或 <leader>wu / <leader>wU)
+(use-package winner
+  :ensure nil
+  :hook (after-init . winner-mode))
+
+;; 统一收编临时辅助窗口（Help/Compilation/Flymake/Grep/Occur/Messages），
+;; 避免随机切分主编辑区，且不干扰左侧 Treemacs 与底部 Dape 调试面板
+(use-package popper
+  :hook (after-init . popper-mode)
+  :bind (("C-`"   . popper-toggle)
+         ("M-`"   . popper-cycle)
+         ("C-M-`" . popper-toggle-type))
+  :custom
+  (popper-window-height 0.30)
+  (popper-echo-lines 1)
+  (popper-echo-dispatch-actions t)
+  (popper-mode-line
+   '(:eval (propertize " 󱂬 POP " 'face 'slin/popper-mode-line-face)))
+  (popper-reference-buffers
+   '("\\*Messages\\*"
+     "Output\\*$"
+     "\\*Async Shell Command\\*"
+     "^\\*Warnings\\*$"
+     "^\\*Backtrace\\*$"
+     "^\\*Compile-Log\\*$"
+     "^\\*envrc\\*$"
+     help-mode
+     helpful-mode
+     compilation-mode
+     flymake-diagnostics-buffer-mode
+     grep-mode
+     occur-mode
+     embark-collect-mode
+     eat-mode))
+  :config
+  (defface slin/popper-mode-line-face
+    '((t :weight bold))
+    "Catppuccin styled POP badge in popup window mode-line."
+    :group 'slin)
+
+  (defun slin/setup-popper-faces ()
+    "Catppuccin Mocha 配色美化 Popper 底部选项条与窗口 POP 徽章。"
+    (when (featurep 'catppuccin-theme)
+      (let ((crust    (catppuccin-color 'crust))
+            (surface0 (catppuccin-color 'surface0))
+            (surface1 (catppuccin-color 'surface1))
+            (subtext0 (catppuccin-color 'subtext0))
+            (peach    (catppuccin-color 'peach))
+            (sapphire (catppuccin-color 'sapphire)))
+        (set-face-attribute 'slin/popper-mode-line-face nil
+                            :background surface1
+                            :foreground peach
+                            :weight 'bold)
+        (when (facep 'popper-echo-area)
+          (set-face-attribute 'popper-echo-area nil
+                              :background peach
+                              :foreground crust
+                              :inverse-video nil
+                              :weight 'bold))
+        (when (facep 'popper-echo-area-buried)
+          (set-face-attribute 'popper-echo-area-buried nil
+                              :background surface0
+                              :foreground subtext0
+                              :weight 'normal))
+        (when (facep 'popper-echo-dispatch-hint)
+          (set-face-attribute 'popper-echo-dispatch-hint nil
+                              :background surface0
+                              :foreground sapphire
+                              :weight 'bold)))))
+
+  (defun slin/popper--format-name (buf-name)
+    "清理弹窗 Buffer 名称两端的星号并配上语义 Nerd Font 图标。"
+    (let* ((clean (string-trim buf-name "\\*+" "\\*+"))
+           (lower (downcase clean))
+           (icon (cond
+                  ((string-match-p "eat\\|term\\|shell" lower) "")
+                  ((string-match-p "help\\|helpful" lower)     "󰋖")
+                  ((string-match-p "flymake\\|warn\\|backtrace" lower) "")
+                  ((string-match-p "grep\\|occur\\|embark" lower) "󰍉")
+                  ((string-match-p "compil" lower)             "󰣪")
+                  ((string-match-p "message" lower)            "󰍩")
+                  (t                                           "󱂬"))))
+      (format "%s %s" icon clean)))
+
+  (defun slin/popper-echo-pretty ()
+    "以 Catppuccin 胶囊样式在 Echo Area 展示 Popper 弹出选项条。"
+    (pcase-let*
+        ((message-log-max nil)
+         (`(,grp-symb . ,buried-bufs) (popper-echo--popup-info))
+         (buried-names (mapcar #'buffer-name buried-bufs))
+         (open-name (buffer-name))
+         (dispatch-keys (append (cdr popper-echo-dispatch-keys)
+                                (make-list (max 0 (- (length buried-names)
+                                                     (1- (length popper-echo-dispatch-keys))))
+                                           nil)))
+         (header (propertize
+                  (if grp-symb
+                      (format " 󱂬 %s " (truncate-string-to-width (format "%s" grp-symb) 16 nil nil t))
+                    " 󱂬 Popups ")
+                  'face 'slin/popper-mode-line-face))
+         (active-pill (propertize (format " %s " (slin/popper--format-name open-name))
+                                  'face 'popper-echo-area))
+         (buried-pills
+          (cl-mapcar
+           (lambda (key name)
+             (let ((key-str (cond ((characterp key) (char-to-string key))
+                                  ((stringp key) key)
+                                  (t nil))))
+               (concat
+                (if key-str
+                    (propertize (format " %s " key-str) 'face 'popper-echo-dispatch-hint)
+                  "")
+                (propertize (format "%s " (slin/popper--format-name name))
+                            'face 'popper-echo-area-buried))))
+           dispatch-keys buried-names))
+         (line (mapconcat #'identity (cons header (cons active-pill buried-pills)) " ")))
+      (message "%s" line)
+      (popper-echo--activate-keymap (cons open-name buried-names) #'slin/popper-echo-pretty)))
+
+  (popper-echo-mode 1)
+  (slin/setup-popper-faces)
+  (advice-add 'popper-echo :override #'slin/popper-echo-pretty)
+  (advice-add 'load-theme :after (lambda (&rest _) (slin/setup-popper-faces))))
 
 
 (provide 'init-ui)
