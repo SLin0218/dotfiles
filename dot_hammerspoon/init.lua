@@ -274,4 +274,8 @@ end
 -- Finally we initialize ModalMgr supervisor
 spoon.ModalMgr.supervisor:enter()
 
+-- 为原生菜单栏铺设纯黑背景，隐藏 MacBook Pro 刘海
+obj.blackMenuBar = require("black_menubar")
+obj.blackMenuBar.start()
+
 ----------------------------------------------------------------------------------------------------
