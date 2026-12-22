@@ -65,9 +65,8 @@
   (evil-define-key 'normal 'global (kbd "<leader>np") 'evil-search-word-backward)
   ;; 数据库窗口 (ActivateDatabaseToolWindow -> Clutch)
   (evil-define-key 'normal 'global (kbd "<leader>db") 'clutch-dispatch)
-  ;; 分屏快速左右切换 (PrevSplitter / NextSplitter，仅 Normal 模式避免影响 Insert/Minibuffer)
-  (evil-define-key 'normal 'global (kbd "C-h") 'evil-window-left)
-  (evil-define-key 'normal 'global (kbd "C-l") 'evil-window-right)
+  ;; C-h (帮助前缀) 与 C-l (recenter-top-bottom) 均保留给 Emacs 原生功能
+  ;; 左右切分屏使用 SPC w h / SPC w l 或 C-w h / C-w l
   ;; IDEA 原生高频快捷键：Alt+Enter Code Actions / F2 下一个错误 / Ctrl+Shift+F 全局搜索 / Ctrl+/ 注释
   (global-set-key (kbd "M-RET") 'eglot-code-actions)
   (global-set-key (kbd "<f2>") 'flymake-goto-next-error)
@@ -129,6 +128,13 @@
   ;; 内置终端 (Eat，调用 *-other-window 走 pop-to-buffer 以进入底部 popper 抽屉)
   (evil-define-key 'normal 'global (kbd "<leader>ot") 'eat-project-other-window)
   (evil-define-key 'normal 'global (kbd "<leader>oT") 'eat-other-window)
+
+  ;; AI 助手工作流 (gptel：对话 / 菜单 / 选区就地改写 / 发送 / 加入上下文)
+  (evil-define-key '(normal visual) 'global (kbd "<leader>ac") 'gptel)
+  (evil-define-key '(normal visual) 'global (kbd "<leader>am") 'gptel-menu)
+  (evil-define-key '(normal visual) 'global (kbd "<leader>ar") 'gptel-rewrite)
+  (evil-define-key '(normal visual) 'global (kbd "<leader>as") 'gptel-send)
+  (evil-define-key '(normal visual) 'global (kbd "<leader>aa") 'gptel-add)
   ;; 代码格式化与 Quickfix / Code Actions
   (evil-define-key 'normal 'global (kbd "<leader>fm") 'my/format-buffer)
   (evil-define-key 'normal 'global (kbd "<leader>da") 'eglot-code-actions)
@@ -152,6 +158,14 @@
   (evil-define-key 'normal 'global (kbd "<leader>wU") 'winner-redo)
   (evil-define-key 'normal 'global (kbd "<leader>wp") 'popper-toggle)
   (evil-define-key 'normal 'global (kbd "<leader>wP") 'popper-cycle)
+
+  ;; 帮助与文档查询 (Evil Leader 快捷入口，与原生 C-h 并存)
+  (evil-define-key 'normal 'global (kbd "<leader>hf") 'helpful-callable)
+  (evil-define-key 'normal 'global (kbd "<leader>hv") 'helpful-variable)
+  (evil-define-key 'normal 'global (kbd "<leader>hk") 'helpful-key)
+  (evil-define-key 'normal 'global (kbd "<leader>hh") 'helpful-at-point)
+  (evil-define-key 'normal 'global (kbd "<leader>hm") 'describe-mode)
+  (evil-define-key 'normal 'global (kbd "<leader>hb") 'embark-bindings)
 
   ;; 文件标签页 (tab-line) 与目录浏览操作
   (evil-define-key 'normal 'global (kbd "<leader>op") 'project-dired)
@@ -232,10 +246,47 @@
   :config
   (evil-collection-init))
 
-;; 快捷键提示 (Emacs 30 内置)
+;; 快捷键提示 (Emacs 30 内置) 与 Leader 前缀分组命名
 (use-package which-key
   :ensure nil
-  :hook (after-init . which-key-mode))
+  :hook (after-init . which-key-mode)
+  :config
+  (which-key-add-key-based-replacements
+    "SPC a" "+ai"
+    "SPC b" "+buffer"
+    "SPC c" "+code"
+    "SPC d" "+debug/db"
+    "SPC e" "+error"
+    "SPC E" "+envrc"
+    "SPC f" "+file"
+    "SPC g" "+goto"
+    "SPC h" "+help"
+    "SPC m" "+git/magit"
+    "SPC n" "+navigate"
+    "SPC o" "+open/org"
+    "SPC p" "+project/workspace"
+    "SPC q" "+quit"
+    "SPC r" "+refactor"
+    "SPC s" "+search"
+    "SPC t" "+tab"
+    "SPC v" "+vcs-hunk"
+    "SPC w" "+window"))
+
+;; 连续按键重复模式 (内置 repeat-mode：触发一次切窗/跳错误/winner 后可单键连按)
+(use-package repeat
+  :ensure nil
+  :hook (after-init . repeat-mode)
+  :custom
+  (repeat-exit-timeout 2))
+
+;; 增强版帮助文档 (显示源码、引用位置与清晰的变量值展示)
+(use-package helpful
+  :defer t
+  :bind (([remap describe-function] . helpful-callable)
+         ([remap describe-variable] . helpful-variable)
+         ([remap describe-key]      . helpful-key)
+         ([remap describe-command]  . helpful-command)
+         ([remap describe-symbol]   . helpful-symbol)))
 
 ;; Avy 快速跳转
 (use-package avy

@@ -377,9 +377,7 @@
 (use-package gptel
   :defer t
   :config
-  ;; 配置网络代理（适配 Clash / v2ray 默认 7890 端口，确保 Google Gemini API 顺畅连通）
-  (setenv "http_proxy" "http://127.0.0.1:7890")
-  (setenv "https_proxy" "http://127.0.0.1:7890")
+  ;; 仅在 gptel 内部指定网络代理，不污染全局 http_proxy/https_proxy 环境变量
   (setq gptel-proxy "http://127.0.0.1:7890")
 
   ;; 配置 Google Gemini 模型后端
@@ -506,7 +504,7 @@
   (setq git-commit-summary-max-length 72)
   (define-key git-commit-mode-map (kbd "C-c C-a") #'my/magit-generate-commit-message)
   (with-eval-after-load 'evil
-    (evil-define-key 'normal git-commit-mode-map (kbd "<leader>a") #'my/magit-generate-commit-message)))
+    (evil-define-key 'normal git-commit-mode-map (kbd "<leader>ag") #'my/magit-generate-commit-message)))
 
 (global-auto-revert-mode 1)
 
