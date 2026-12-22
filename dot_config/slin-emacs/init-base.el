@@ -8,6 +8,8 @@
 
 ;;; Code:
 
+(eval-when-compile (require 'evil))
+
 ;; 现代撤销/重做体系
 (use-package undo-fu)
 
@@ -27,18 +29,62 @@
   (define-key vundo-mode-map (kbd "j") #'vundo-next)
   (define-key vundo-mode-map (kbd "k") #'vundo-previous))
 
-;; 同步 Shell 环境变量 (GUI 模式)
+;; 异步同步 Shell 环境变量 (GUI 模式)
+(defun slin/exec-path-from-shell-async ()
+  "Asynchronously copy GUI environment variables from the user's login shell."
+  (let* ((names '("PATH" "MANPATH" "SSH_AUTH_SOCK" "GPG_TTY"))
+         (shell (exec-path-from-shell--shell))
+         (unset-token (md5 (format "%s%s%s" (emacs-pid) (random) (current-time))))
+         (printf-bin (or (executable-find "printf") "printf"))
+         (printf-str (concat "__RESULT\\000"
+                             (mapconcat #'identity (make-list (length names) "%s") "\\000")
+                             "\\000__RESULT"))
+         (printf-command
+          (concat (shell-quote-argument printf-bin)
+                  " '" printf-str "' "
+                  (mapconcat (lambda (name)
+                               (exec-path-from-shell--double-quote
+                                (format "${%s-%s}" name unset-token)))
+                             names " ")))
+         (shell-args (append exec-path-from-shell-arguments
+                             (list "-c"
+                                   (if (exec-path-from-shell--standard-shell-p shell)
+                                       printf-command
+                                     (concat "sh -c "
+                                             (shell-quote-argument printf-command))))))
+         (buf (generate-new-buffer " *slin-shell-env*")))
+    (make-process
+     :name "slin-shell-env"
+     :buffer buf
+     :command (cons shell shell-args)
+     :connection-type 'pipe
+     :coding 'utf-8-unix
+     :noquery t
+     :sentinel
+     (lambda (proc _event)
+       (when (memq (process-status proc) '(exit signal))
+         (unwind-protect
+             (when (and (eq (process-status proc) 'exit)
+                        (buffer-live-p buf))
+               (with-current-buffer buf
+                 (goto-char (point-min))
+                 (when (re-search-forward "__RESULT\0\\(.*\\)\0__RESULT" nil t)
+                   (let ((values (split-string (match-string 1) "\0"))
+                         (remaining names))
+                     (when (= (length values) (length names))
+                       (while remaining
+                         (let ((name (pop remaining))
+                               (value (pop values)))
+                           (when (equal value unset-token)
+                             (setq value nil))
+                           (exec-path-from-shell-setenv name value))))))))
+           (when (buffer-live-p buf)
+             (kill-buffer buf))))))))
+
 (use-package exec-path-from-shell
   :if (and (memq system-type '(darwin gnu/linux)) (display-graphic-p))
   :config
-  (exec-path-from-shell-initialize)
-  (exec-path-from-shell-copy-envs '("SSH_AUTH_SOCK" "GPG_TTY"))
-  (when (bound-and-true-p my-paths)
-    (let ((expanded-paths (mapcar #'expand-file-name my-paths)))
-      (setenv "PATH" (concat (string-join expanded-paths path-separator)
-                             path-separator
-                             (getenv "PATH")))
-      (setq exec-path (append expanded-paths exec-path)))))
+  (slin/exec-path-from-shell-async))
 
 ;; GPG / EPA 设置：在 Emacs Minibuffer 中直接输入 GPG 密码 (Loopback 模式)
 (setq epa-pinentry-mode 'loopback)
@@ -121,11 +167,6 @@
            (cons cface (if (listp f) f (and f (list f))))
            str))))
     str))
-
-;; 提高 Emacs 与外部子进程通信的吞吐量 (Windows 默认 4KB 太低，提升到 1MB 大幅提升 Magit 读 git 管道性能)
-(setq read-process-output-max (* 1024 1024))
-;; 限制版本控制后端只检测 Git，避免扫描 RCS/CVS/SVN/Bazaar 产生额外开销
-(setq vc-handled-backends '(Git))
 
 (use-package magit
   :defer t
@@ -609,17 +650,8 @@
   ;; 复制使用原生 Wayland 接口 (gui-select-text)，支持完整 Unicode/Emoji
   (setq interprogram-cut-function #'gui-select-text))
 
-(defun copy-current-buffer-file-path ()
-  "当前 Buffer 的全路径复制到剪贴板."
-  (interactive)
-  (if-let* ((file-path (buffer-file-name)))
-      (progn
-        (kill-new file-path)
-        (message "已复制路径: %s" file-path))
-    (message "当前 Buffer 未关联任何文件！")))
-
-;; 绑定快捷键 C-c f
-(global-set-key (kbd "C-c f") #'copy-current-buffer-file-path)
+;; 绑定快捷键 C-c f 复制当前文件/目录路径
+(global-set-key (kbd "C-c f") #'slin/copy-absolute-path)
 
 (provide 'init-base)
 ;;; init-base.el ends here

@@ -93,11 +93,16 @@
   (nano-vertico-mode 1))
 
 ;; Minibuffer 图标拓展
-(use-package nerd-icons-completion
-  :after marginalia
-  :config
-  (nerd-icons-completion-mode)
-  (add-hook 'marginalia-mode-hook #'nerd-icons-completion-marginalia-setup))
+;; 延迟到首次打开 Minibuffer 时再加载 nerd-icons 图标数据，避免启动阻塞
+(defun slin/init-nerd-icons-completion ()
+  "Load nerd-icons-completion lazily on first minibuffer use."
+  (unless (bound-and-true-p nerd-icons-completion-mode)
+    (require 'nerd-icons-completion)
+    (nerd-icons-completion-mode 1)
+    (add-hook 'marginalia-mode-hook #'nerd-icons-completion-marginalia-setup)))
+
+(with-eval-after-load 'marginalia
+  (add-hook 'minibuffer-setup-hook #'slin/init-nerd-icons-completion))
 
 ;; 模糊/多词匹配引擎 Orderless
 (use-package orderless
@@ -111,9 +116,10 @@
 
 ;; Consult 全方位搜索与 Buffer 增强
 (use-package consult
-  :custom
-  (consult-async-min-input 2)          ; 输入至少 2 个字符后再触发搜索进程，降低无谓开销
-  (consult-async-input-debounce 0.3)   ; 异步进程输入防抖延迟 (0.3 秒)
+  :defer t
+  :init
+  (setq consult-async-min-input 2          ; 输入至少 2 个字符后再触发搜索进程，降低无谓开销
+        consult-async-input-debounce 0.3)  ; 异步进程输入防抖延迟 (0.3 秒)
   :config
   (consult-customize
    consult-ripgrep consult-git-grep consult-grep
@@ -125,11 +131,11 @@
 ;; 优化代码跳转 (xref) 体验：Minibuffer (Vertico) 结合 Consult 实时预览目标代码
 (use-package xref
   :ensure nil
+  :defer t
   :config
-  (with-eval-after-load 'consult
-    (require 'consult-xref)
-    (setq xref-show-definitions-function #'consult-xref)
-    (setq xref-show-xrefs-function #'consult-xref)))
+  (require 'consult-xref)
+  (setq xref-show-definitions-function #'consult-xref
+        xref-show-xrefs-function #'consult-xref))
 
 
 ;; ---------------------------------------------------------------------------
@@ -170,14 +176,20 @@
   (add-hook 'corfu-mode-hook
             (lambda ()
               (setq-local line-spacing nil)))
-  ;; 不在字符串或注释中自动弹出补全（除非看起来像路径）
-  (setq corfu-auto-skip-predicates
-        (list (lambda ()
-                (let ((state (syntax-ppss)))
-                  (and (nth 8 state)
-                       (not (string-match-p
-                             "\\(?:/\\|\\./\\|\\.\\./\\|~/\\)[^/[:space:]\"']*$"
-                             (buffer-substring-no-properties (nth 8 state) (point))))))))))
+  ;; 忽略字符串或注释中的 auto 补全（除非看起来像路径）
+  (defun my/corfu-auto-inhibit-p ()
+    "Return non-nil when auto completion should be suppressed at point."
+    (let ((state (syntax-ppss)))
+      (and (nth 8 state)
+           (not (string-match-p
+                 "\\(?:/\\|\\./\\|\\.\\./\\|~/\\)[^/[:space:]\"']*$"
+                 (buffer-substring-no-properties (nth 8 state) (point)))))))
+
+  (with-eval-after-load 'corfu-auto
+    (advice-add 'corfu-auto--post-command :around
+                (lambda (orig-fn)
+                  (unless (my/corfu-auto-inhibit-p)
+                    (funcall orig-fn))))))
 
 ;; 补全源融合工具 Cape
 (use-package cape
@@ -205,7 +217,7 @@
   :config
   (add-to-list 'corfu-margin-formatters #'nerd-icons-corfu-formatter))
 
-(use-package git-modes)
+(use-package git-modes :defer t)
 
 
 (provide 'init-completion)

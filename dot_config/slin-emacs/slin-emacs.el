@@ -45,16 +45,6 @@
                            (getenv "PATH")))
     (setq exec-path (append expanded-paths exec-path))))
 
-;; 注入 Nix / MSYS2 安装的 librime 路径供编译与动态加载使用 (内置输入法已禁用)
-;; (when (bound-and-true-p nix-librime-path)
-;;   (let ((sep (if (eq system-type 'windows-nt) ";" ":"))
-;;         (bin-dir (expand-file-name "bin" nix-librime-path)))
-;;     (when (file-directory-p bin-dir)
-;;       (add-to-list 'exec-path bin-dir)
-;;       (setenv "PATH" (concat bin-dir path-separator (getenv "PATH"))))
-;;     (setenv "LIBRARY_PATH" (concat (expand-file-name "lib" nix-librime-path) sep (getenv "LIBRARY_PATH")))
-;;     (setenv "CPATH" (concat (expand-file-name "include" nix-librime-path) (if (getenv "CPATH") (concat sep (getenv "CPATH")) "")))))
-
 ;; 基础缩进风格
 (setq-default indent-tabs-mode nil)
 (setq-default tab-width 4)
@@ -73,35 +63,45 @@
   (when (file-exists-p secret-file)
     (load secret-file nil t)))
 (require 'init-base)         ; 基础编辑策略 (Session, Undo-fu, Magit, Recentf)
-(require 'init-ui)           ; 外观界面美化 (Theme, Font, Modeline, Dimmer, Tab-bar)
+(require 'init-ui)           ; 外观界面美化 (Theme, Font, Modeline, Dimmer, Tab-line)
 ;; 禁用 Emacs 内置输入法（使用系统外部输入法）
 (setq default-input-method nil)
-;; (require 'init-input)        ; 中文输入法 (emacs-rime/Rime) 与按键修饰符
 
 (require 'init-completion)   ; Minibuffer & In-buffer 补全检索 (Vertico, Consult, Corfu, Xref)
 (require 'init-keybinding)   ; Evil 框架与全局 Leader 快捷键映射
-(require 'init-prog)         ; 编程语言服务 (Eglot, Treesit, Apheleia, Project)
+(require 'init-project)      ; 项目管理与多实例会话隔离
+(require 'init-lang)         ; Tree-sitter 与常见语言 Major Modes
+(require 'init-lsp)          ; LSP 客户端 Eglot 与服务端映射
+(require 'init-java)         ; Java/JDTLS 集成
+(require 'init-format)       ; 代码格式化、检查与折叠
 
-;; 5. 延迟/按需加载应用与扩展模块（大幅削减冷启动耗时）
-;; 针对 CLI 直接打开特定类型文件时的即时加载保障
+;; 5. 延迟/按需加载应用与扩展模块（按实际打开的模式/命令触发）
 (with-eval-after-load 'org (require 'init-org))
 (with-eval-after-load 'dired (require 'init-dired))
+(with-eval-after-load 'sql (require 'init-database))
+(with-eval-after-load 'clutch (require 'init-database))
+(with-eval-after-load 'dape (require 'init-dap))
 
-;; 注册命令级自动加载 (Autoload)，按需瞬时触发
-(autoload 'dape "init-dap" "Dape debugger" t)
-(autoload 'clutch "init-database" "Clutch database UI" t)
-
-;; 次要重型模块统一安排在启动后空闲时静默载入（或用户首次对应操作时触发）
-(run-with-idle-timer 0.1 nil
-  (lambda ()
-    (require 'init-dired)
-    (require 'init-org)
-    (require 'init-dap)
-    (require 'init-database)))
+(autoload 'my/org-agenda-view "init-org" "Org agenda view" t)
+(autoload 'my/org-agenda-month-view "init-org" "Org agenda month view" t)
 
 ;; 6. 加载本地自定义变量文件
 (when (and custom-file (file-exists-p custom-file))
   (load custom-file nil :nomessage))
+
+;; 7. 配置字节编译（仿 Doom build，首次部署或修改配置后执行可加速启动）
+(defun slin/byte-compile-config ()
+  "Byte-compile all slin-emacs config files except init-secret.el."
+  (interactive)
+  (let* ((dir (file-name-directory (or (locate-library "slin-emacs")
+                                       (expand-file-name "slin-emacs" user-emacs-directory))))
+         (files (directory-files dir t "\\.el$" t))
+         (count 0))
+    (dolist (file files)
+      (unless (string= (file-name-nondirectory file) "init-secret.el")
+        (byte-compile-file file)
+        (setq count (1+ count))))
+    (message "slin-emacs: byte-compiled %d files in %s" count dir)))
 
 (provide 'slin-emacs)
 ;;; slin-emacs.el ends here

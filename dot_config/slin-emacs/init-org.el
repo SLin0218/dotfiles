@@ -7,6 +7,8 @@
 
 ;;; Code:
 
+(eval-when-compile (require 'evil))
+
 (defun my/current-month-agenda-files ()
   "获取当前活动的 Agenda 文件列表：
 包含通用任务文件以及 logs/ 下当前月份 (YYYY-MM.org) 文件，

@@ -7,8 +7,7 @@
 
 ;;; Code:
 
-(setq evil-want-integration t)
-(setq evil-want-keybinding nil)
+(eval-when-compile (require 'evil))
 
 ;; macOS 修饰键定义 (Command -> Meta, Option -> Super)
 (when (eq system-type 'darwin)
@@ -64,7 +63,7 @@
   (evil-define-key 'normal 'global (kbd "<leader>nn") 'evil-search-word-forward)
   (evil-define-key 'normal 'global (kbd "<leader>np") 'evil-search-word-backward)
   ;; 数据库窗口 (ActivateDatabaseToolWindow -> Clutch)
-  (evil-define-key 'normal 'global (kbd "<leader>db") 'clutch)
+  (evil-define-key 'normal 'global (kbd "<leader>db") 'clutch-dispatch)
   ;; 分屏快速左右切换 (PrevSplitter / NextSplitter，仅 Normal 模式避免影响 Insert/Minibuffer)
   (evil-define-key 'normal 'global (kbd "C-h") 'evil-window-left)
   (evil-define-key 'normal 'global (kbd "C-l") 'evil-window-right)
@@ -97,6 +96,25 @@
   ;; 重构 修改名称与导入组织
   (evil-define-key 'normal 'global (kbd "<leader>rn") 'eglot-rename)
   (evil-define-key 'normal 'global (kbd "<leader>oi") '+java/organize-imports)
+  (evil-define-key 'normal 'global (kbd "<leader>oU") '+java/update-project-configuration)
+  (evil-define-key 'normal 'global (kbd "<leader>oD") '+java/download-sources)
+  ;; 调试 (Dape)
+  (evil-define-key 'normal 'global (kbd "<leader>dd") 'dape)
+  (evil-define-key 'normal 'global (kbd "<leader>dq") 'dape-quit)
+  (evil-define-key 'normal 'global (kbd "<leader>dB") 'dape-breakpoint-toggle)
+  (evil-define-key 'normal 'global (kbd "<leader>dc") 'dape-continue)
+  (evil-define-key 'normal 'global (kbd "<leader>dn") 'dape-next)
+  (evil-define-key 'normal 'global (kbd "<leader>di") 'dape-step-in)
+  (evil-define-key 'normal 'global (kbd "<leader>do") 'dape-step-out)
+  (evil-define-key 'normal 'global (kbd "<leader>dr") 'dape-restart)
+  (evil-define-key 'normal 'global (kbd "<leader>df") 'dape-info)
+  (evil-define-key 'normal 'global (kbd "<leader>dg") 'dape-repl)
+  (evil-define-key 'normal 'global (kbd "<leader>dh") 'my/dape-java-hot-code-replace)
+  (global-set-key (kbd "<f5>") 'dape-continue)
+  (global-set-key (kbd "<f9>") 'dape-breakpoint-toggle)
+  (global-set-key (kbd "<f10>") 'dape-next)
+  (global-set-key (kbd "<f11>") 'dape-step-in)
+  (global-set-key (kbd "<f12>") 'dape-step-out)
   ;; Org Agenda 日程与任务看板
   (evil-define-key 'normal 'global (kbd "<leader>oa") 'org-agenda)
   (evil-define-key 'normal 'global (kbd "<leader>oz") 'my/org-agenda-view)
@@ -139,7 +157,8 @@
 
   ;; 项目 (Project) 操作
   (evil-define-key 'normal 'global (kbd "<leader>p") project-prefix-map)
-  (evil-define-key 'normal 'global (kbd "<leader>pp") 'project-switch-project)
+  ;; 切换项目一律在新实例中打开，保持一个实例只对应一个项目；原地切换仍可用 C-x p p
+  (evil-define-key 'normal 'global (kbd "<leader>pp") 'slin/project-open-in-new-instance)
   (evil-define-key 'normal 'global (kbd "<leader>pP") 'slin/project-open-in-new-instance)
   (evil-define-key 'normal 'global (kbd "<leader>pf") 'project-find-file)
   (evil-define-key 'normal 'global (kbd "<leader>pd") 'project-dired)

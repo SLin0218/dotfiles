@@ -7,30 +7,10 @@
 
 ;;; Code:
 
+(eval-when-compile (require 'evil))
+
 (use-package dape
   :defer t
-  :init
-  ;; Evil Leader 调试快捷键映射 (SPC d 开头) 放在 :init 中，确保无延时激活且能按需延迟加载 dape
-  (with-eval-after-load 'evil
-    (evil-define-key 'normal 'global (kbd "<leader>dd") 'dape)
-    (evil-define-key 'normal 'global (kbd "<leader>dq") 'dape-quit)
-    (evil-define-key 'normal 'global (kbd "<leader>db") 'dape-breakpoint-toggle)
-    (evil-define-key 'normal 'global (kbd "<leader>dc") 'dape-continue)
-    (evil-define-key 'normal 'global (kbd "<leader>dn") 'dape-next)
-    (evil-define-key 'normal 'global (kbd "<leader>di") 'dape-step-in)
-    (evil-define-key 'normal 'global (kbd "<leader>do") 'dape-step-out)
-    (evil-define-key 'normal 'global (kbd "<leader>dr") 'dape-restart)
-    (evil-define-key 'normal 'global (kbd "<leader>df") 'dape-info)
-    (evil-define-key 'normal 'global (kbd "<leader>dg") 'dape-repl)
-    (evil-define-key 'normal 'global (kbd "<leader>dh") 'my/dape-java-hot-code-replace))
-
-  ;; 全局功能键调试绑定 (VS Code 风格)
-  (global-set-key (kbd "<f5>") 'dape-continue)
-  (global-set-key (kbd "<f9>") 'dape-breakpoint-toggle)
-  (global-set-key (kbd "<f10>") 'dape-next)
-  (global-set-key (kbd "<f11>") 'dape-step-in)
-  (global-set-key (kbd "<f12>") 'dape-step-out)
-
   :config
   ;; 1. 定义 Java 热重载 (Hot Code Replace) 触发函数
   (defun my/dape-java-hot-code-replace ()
@@ -159,7 +139,7 @@
                                 (class-paths (and cp-info (aref cp-info 1))))
                             (thread-first
                               config
-                              (plist-put 'port port)
+                              (plist-put :port port)
                               (plist-put :projectName proj-name)
                               (plist-put :modulePaths module-paths)
                               (plist-put :classPaths class-paths)))

@@ -27,8 +27,12 @@
 (setq native-comp-async-report-warnings-errors nil
       native-comp-enable-subr-trampolines nil)
 
-;; 5. 禁用 package.el 自动激活（已经在 init-package.el 中手动激活）
-(setq package-enable-at-startup nil)
+;; 5. 禁用 package.el 自动激活，并启用 package-quickstart 缓存
+;; 启动时由 init-package.el 调用 package-activate-all 直接加载预生成的缓存，
+;; 避免加载完整 package.el 及间接触发 browse-url 扫描 PATH 带来的启动开销。
+(setq package-enable-at-startup nil
+      package-quickstart t
+      load-prefer-newer t)
 
 ;; 6. 屏蔽启动闪屏
 (setq inhibit-startup-screen t

@@ -2,11 +2,13 @@
 
 ;;; Commentary:
 ;;
-;; 字体、主题 (catppuccin)、Doom-modeline 状态栏、Tab-bar 顶栏、缩进线 (indent-bars)、
+;; 字体、主题 (catppuccin)、Doom-modeline 状态栏、Tab-line 标签栏、缩进线 (indent-bars)、
 ;; 窗口淡化 (dimmer) 以及界面色彩配置。
 ;;
 
 ;;; Code:
+
+(eval-when-compile (require 'evil))
 
 (global-display-line-numbers-mode 1)     ; 行号显示
 (global-hl-line-mode 1)                  ; 高亮当前光标行
@@ -117,7 +119,9 @@
   (tab-line-exclude-modes
    '(treemacs-mode completion-list-mode helpful-mode help-mode
                    messages-buffer-mode special-mode magit-mode magit-status-mode
-                   vterm-mode eshell-mode compilation-mode dape-repl-mode))
+                   vterm-mode eshell-mode compilation-mode dape-repl-mode
+                   clutch-result-mode clutch-record-mode clutch-plan-mode
+                   clutch-describe-mode clutch-er-mode))
   :config
   (setq tab-line-close-button
         (propertize " × "
@@ -289,10 +293,11 @@
   (treemacs-silent-refresh t)
   (treemacs-silent-filewatch t)
   (treemacs-sorting 'alphabetic-asc)
-  ;; 按进程 PID 隔离持久化文件，避免多实例同时运行互相踩缓存
-  (treemacs-persist-file
-   (expand-file-name (format ".cache/treemacs-persist-%d" (emacs-pid))
-                     user-emacs-directory))
+  :init
+  ;; 未绑定项目的实例按 PID 隔离持久化文件；绑定项目的实例由 `slin/project-activate' 改用项目会话目录
+  (setq treemacs-persist-file
+        (expand-file-name (format ".cache/treemacs-persist-%d" (emacs-pid))
+                          user-emacs-directory))
   :config
   (treemacs-follow-mode 1)
   (treemacs-project-follow-mode 1)
@@ -301,6 +306,7 @@
   (when (executable-find "git")
     (treemacs-git-mode 'deferred)
     (treemacs-hide-gitignored-files-mode 1))
+
   ;; 区分“树中光标所在行”(treemacs-hl-line-face) 与“当前编辑区活跃文件”(slin/treemacs-active-file-face)
   (defface slin/treemacs-active-file-face
     '((t :weight bold :extend t))
@@ -377,6 +383,36 @@
               (hl-line-mode 1)
               (hl-line-highlight)
               (slin/treemacs-update-active-file-highlight))))
+
+(defun slin/treemacs-save-session-state ()
+  "保存文件树是否可见到当前项目会话目录。"
+  (when-let* ((root (bound-and-true-p slin/current-project-root)))
+    (let* ((session-dir (slin/project-session-path root))
+           (visible (and (featurep 'treemacs)
+                         (fboundp 'treemacs-get-local-window)
+                         (treemacs-get-local-window))))
+      (with-temp-file (expand-file-name "treemacs-visible" session-dir)
+        (insert (if visible "t" "nil"))))))
+
+(defun slin/treemacs-restore-visibility ()
+  "上次退出时文件树处于打开状态的话，恢复项目会话后重新显示文件树并保持编辑区焦点。"
+  (when-let* ((root (bound-and-true-p slin/current-project-root))
+              (file (expand-file-name "treemacs-visible"
+                                      (slin/project-session-path root)))
+              ((file-exists-p file))
+              (visible (ignore-errors
+                         (with-temp-buffer
+                           (insert-file-contents file)
+                           (string-trim (buffer-string))))))
+    (when (equal visible "t")
+      (require 'treemacs)
+      (unless (treemacs-get-local-window)
+        (let ((orig-window (selected-window))
+              (default-directory root))
+          (ignore-errors
+            (treemacs-add-and-display-current-project-exclusively))
+          (when (window-live-p orig-window)
+            (select-window orig-window)))))))
 
 (defun slin/treemacs-focus-editor ()
   "从 Treemacs 树窗口聚焦回最近使用的编辑窗口。"
