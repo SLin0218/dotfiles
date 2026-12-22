@@ -54,7 +54,6 @@ global WSL_QODER_CN  := "Microsoft.RemoteApp.Q6X8/zSGfuy3YSXVccKedR03am4FJJ1cqvU
 ; ==========================================
 ; 仅在指定 app 中生效的快捷键
 ; ==========================================
-GroupAdd "TabeSwitchApp", "ahk_exe wezterm-gui.exe"
 GroupAdd "TabeSwitchApp", "Brave ahk_exe brave.exe"
 GroupAdd "TabeSwitchApp", "ahk_exe WindowsTerminal.exe"
 GroupAdd "TabeSwitchApp", "ahk_exe emacs.exe"
@@ -112,14 +111,8 @@ GroupAdd "TabeSwitchApp", "ahk_exe alacritty.exe"
 #HotIf
 
 
-#HotIf WinActive("ahk_exe wezterm-gui.exe")
-    !c::Send("^+{c}")
-    !v::Send("^+{v}")
-#HotIf
-#HotIf !WinActive("ahk_exe wezterm-gui.exe")
-    !c::Send("^{c}")
-    !v::Send("^{v}")
-#HotIf
+!c::Send("^{c}")
+!v::Send("^{v}")
 
 
 ; 输入法切换
@@ -278,7 +271,6 @@ ToggleWSLApp(aumidPattern, exeName, workingDir?, Options?)
 
 CapsLock & i::
 {
-    ; ToggleApp("ahk_exe wezterm-gui.exe ahk_class org.wezfurlong.wezterm", "wezterm-gui.exe")
     ; ToggleApp("ahk_exe alacritty.exe", "alacritty.exe")
     ToggleWSLApp(WSL_ALACRITTY, "wsl.exe --cd ~ -- alacritty", , "Hide")
 }

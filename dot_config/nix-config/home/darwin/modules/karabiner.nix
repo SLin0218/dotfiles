@@ -203,7 +203,6 @@ let
       "^com\\.google\\.android\\.studio$"
     ];
     kitty = [ "^net\\.kovidgoyal\\.kitty$" ];
-    wezterm = [ "^com\\.github\\.wez\\.wezterm$" ];
     alacritty = [ "^org\\.alacritty$" ];
     emacs = [ "^org\\.gnu\\.Emacs$" ];
     raycast = [ "^com\\.raycast\\.macos$" ];
