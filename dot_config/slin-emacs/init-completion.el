@@ -90,10 +90,14 @@
                             :weight 'bold))))
 
   (slin/setup-nano-vertico-faces)
+  (advice-add 'load-theme :after (lambda (&rest _) (slin/setup-nano-vertico-faces)))
   (nano-vertico-mode 1))
 
 ;; Minibuffer 图标拓展
 ;; 延迟到首次打开 Minibuffer 时再加载 nerd-icons 图标数据，避免启动阻塞
+(use-package nerd-icons-completion
+  :defer t)
+
 (defun slin/init-nerd-icons-completion ()
   "Load nerd-icons-completion lazily on first minibuffer use."
   (unless (bound-and-true-p nerd-icons-completion-mode)

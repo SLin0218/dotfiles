@@ -33,7 +33,7 @@
   (evil-define-key 'normal 'global (kbd "<leader>ff") 'find-file)
   (evil-define-key 'normal 'global (kbd "<leader>fd") 'dired)
   (evil-define-key 'normal 'global (kbd "<leader>fj") 'dired-jump)
-  (evil-define-key 'normal 'global (kbd "<leader>fl") 'treemacs-find-file)
+  (evil-define-key 'normal 'global (kbd "<leader>fl") 'dired-jump)
 
   ;; Buffer 操作（默认限定当前 tabspaces 工作区；consult-buffer 内按 o SPC 可看全局）
   (evil-define-key 'normal 'global (kbd "<leader>bb") 'consult-buffer)
@@ -140,10 +140,8 @@
   (evil-define-key 'normal 'global (kbd "<leader>wq") 'delete-window)
   (evil-define-key 'normal 'global (kbd "<leader>ww") 'delete-other-windows)
 
-  ;; 文件标签页 (IDEA 风格 tab-line) 与侧边文件树 (Treemacs) 操作
-  (evil-define-key 'normal 'global (kbd "<leader>op") 'slin/treemacs-toggle)
-  (evil-define-key 'normal 'global (kbd "<leader>ft") 'slin/treemacs-toggle)
-  (global-set-key (kbd "M-1") 'slin/treemacs-toggle)
+  ;; 文件标签页 (tab-line) 与目录浏览操作
+  (evil-define-key 'normal 'global (kbd "<leader>op") 'project-dired)
   (global-set-key (kbd "C-<tab>") 'tab-line-switch-to-next-tab)
   (global-set-key (kbd "C-S-<tab>") 'tab-line-switch-to-prev-tab)
   (global-set-key (kbd "<C-iso-lefttab>") 'tab-line-switch-to-prev-tab)

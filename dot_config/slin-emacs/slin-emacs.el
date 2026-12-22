@@ -53,8 +53,7 @@
 (savehist-mode 1)
 
 ;; 4. 核心编辑与交互体系（同步即刻载入，保障编辑器外观与键位立即可用）
-;; 必须在任何包激活与安装（如 init-ui 中 treemacs-evil 安装编译时提前 require evil）之前设置，
-;; 否则 evil 会按默认值加载 evil-keybindings 并触发 evil-collection 警告
+;; 必须在任何包激活与安装之前设置，避免 evil 按默认值加载 evil-keybindings 触发 evil-collection 警告
 (setq evil-want-integration t
       evil-want-keybinding nil)
 (require 'init-package)      ; 包管理器初始化 (use-package / ELPA)

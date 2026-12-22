@@ -437,6 +437,7 @@
   :demand t
   :config
   (org-super-agenda-mode 1)
+  (require 'nerd-icons nil t)
   (setq spacemacs-theme-org-agenda-height nil
         org-agenda-compact-blocks t
         org-agenda-block-separator ?─
@@ -461,9 +462,9 @@
                                    (tags     . "  %i %-12:c ")
                                    (search   . "  %i %-12:c "))
         org-agenda-start-with-log-mode t
-        org-agenda-category-icon-alist (when (fboundp 'all-the-icons-material)
-                                         `(("work" ,(list (all-the-icons-material "computer" :height 0.8)) nil nil :ascent center)
-                                           ("diary" ,(list (all-the-icons-faicon "pencil" :height 0.9)) nil nil :ascent center)))))
+        org-agenda-category-icon-alist (when (fboundp 'nerd-icons-mdicon)
+                                         `(("work" ,(list (nerd-icons-mdicon "nf-md-laptop" :height 0.9)) nil nil :ascent center)
+                                           ("diary" ,(list (nerd-icons-mdicon "nf-md-pencil" :height 0.9)) nil nil :ascent center)))))
 
 (setq org-agenda-custom-commands
       '(("z" "Super zaen view"
