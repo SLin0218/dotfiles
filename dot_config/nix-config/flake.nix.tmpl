@@ -75,6 +75,9 @@
         # 命令行直接使用的包 (nix build .#xxx)
         packages = { };
 
+        # 集中式项目 devShell 模板 (供 direnv `use flake path:$HOME/.config/nix-config#java21` 使用)
+        devShells = import ./devshells.nix { inherit nixpkgs overlays; };
+
         nixosConfigurations = {
 
 {{- if eq .chezmoi.os "linux" }}
