@@ -142,12 +142,12 @@ chezmoi update --exclude=encrypted
 
 被跳过的 4 个加密文件及其影响说明：
 
-| 目标路径 | 用途 | 跳过后的影响与处理 |
-| :--- | :--- | :--- |
-| `~/.ssh/config` | 私有 SSH 主机配置 | 无影响，可按需自行编写 |
-| `~/.config/slin-emacs/init-secret.el` | Emacs 私密配置（如 API Key） | 无影响，`slin-emacs.el` 会在文件不存在时自动跳过 |
-| `~/.config/nix/access-tokens.conf` | Nix GitHub Access Token | 无影响，各平台均使用 `!include` 引入（缺省不报错，仅可能触发 GitHub 匿名 API 限流） |
-| `~/.config/nix-config/platforms/jmssub.nix` | Mihomo 订阅参数 | 若需执行 `nixos-rebuild` / `darwin-rebuild`，请手动创建占位文件或注释对应 `mihomo` 模块 |
+| 目标路径                                    | 用途                         | 跳过后的影响与处理                                                                      |
+| :------------------------------------------ | :--------------------------- | :-------------------------------------------------------------------------------------- |
+| `~/.ssh/config`                             | 私有 SSH 主机配置            | 无影响，可按需自行编写                                                                  |
+| `~/.config/slin-emacs/init-secret.el`       | Emacs 私密配置（如 API Key） | 无影响，`slin-emacs.el` 会在文件不存在时自动跳过                                        |
+| `~/.config/nix/access-tokens.conf`          | Nix GitHub Access Token      | 无影响，各平台均使用 `!include` 引入（缺省不报错，仅可能触发 GitHub 匿名 API 限流）     |
+| `~/.config/nix-config/platforms/jmssub.nix` | Mihomo 订阅参数              | 若需执行 `nixos-rebuild` / `darwin-rebuild`，请手动创建占位文件或注释对应 `mihomo` 模块 |
 
 如需在跳过解密的情况下构建 Nix 配置，可先创建 `jmssub.nix` 占位文件：
 
