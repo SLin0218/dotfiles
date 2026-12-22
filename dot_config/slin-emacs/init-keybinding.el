@@ -79,9 +79,14 @@
   ;; 撤销历史树可视化 (vundo)
   (evil-define-key 'normal 'global (kbd "<leader>u") 'vundo)
 
-  ;; 搜索操作 (Fuzzy Search)
+  ;; 搜索操作 (Fuzzy Search) 与 Embark 上下文动作
+  ;; 显式覆盖 Evil Normal 下默认占用的 C-. (evil-repeat-pop)，同时提供 SPC . / SPC ; 无冲突入口
   (evil-define-key 'normal 'global (kbd "<leader>sp") 'consult-ripgrep)
   (evil-define-key 'normal 'global (kbd "<leader>ss") 'consult-line)
+  (evil-define-key '(normal visual motion) 'global (kbd "C-.") 'embark-act)
+  (evil-define-key '(normal visual motion) 'global (kbd "C-;") 'embark-dwim)
+  (evil-define-key '(normal visual) 'global (kbd "<leader>.") 'embark-act)
+  (evil-define-key '(normal visual) 'global (kbd "<leader>;") 'embark-dwim)
 
   ;; Avy 快速跳转
   (evil-define-key 'normal 'global (kbd "<leader>kk") 'evil-avy-goto-line-above)
@@ -249,6 +254,9 @@
 ;; 多光标同步编辑 (Evil)
 (use-package evil-multiedit
   :after evil
+  :init
+  ;; 禁用底层 iedit 默认抢占 C-;（交由 embark-dwim 使用），多光标通过 evil-multiedit 快捷键 (M-d / M-D / R) 触发
+  (setq iedit-toggle-key-default nil)
   :config
   (evil-multiedit-default-keybinds))
 
@@ -257,6 +265,40 @@
   :after evil
   :config
   (global-evil-surround-mode 1))
+
+;; Tree-sitter 语义级文本对象与代码结构跳转 (函数 f / 类 c / 参数 a / 循环 l / 条件 k)
+(use-package evil-textobj-tree-sitter
+  :after evil
+  :config
+  ;; 文本对象：支持 dif/daf (函数), vic/dac (类), daa/cia (参数), dil/dal (循环), dik/dak (条件)
+  (define-key evil-outer-text-objects-map "f" (evil-textobj-tree-sitter-get-textobj "function.outer"))
+  (define-key evil-inner-text-objects-map "f" (evil-textobj-tree-sitter-get-textobj "function.inner"))
+  (define-key evil-outer-text-objects-map "c" (evil-textobj-tree-sitter-get-textobj "class.outer"))
+  (define-key evil-inner-text-objects-map "c" (evil-textobj-tree-sitter-get-textobj "class.inner"))
+  (define-key evil-outer-text-objects-map "a" (evil-textobj-tree-sitter-get-textobj "parameter.outer"))
+  (define-key evil-inner-text-objects-map "a" (evil-textobj-tree-sitter-get-textobj "parameter.inner"))
+  (define-key evil-outer-text-objects-map "l" (evil-textobj-tree-sitter-get-textobj "loop.outer"))
+  (define-key evil-inner-text-objects-map "l" (evil-textobj-tree-sitter-get-textobj "loop.inner"))
+  (define-key evil-outer-text-objects-map "k" (evil-textobj-tree-sitter-get-textobj "conditional.outer"))
+  (define-key evil-inner-text-objects-map "k" (evil-textobj-tree-sitter-get-textobj "conditional.inner"))
+
+  ;; 语义结构快速跳转：]f/[f 函数, ]c/[c 类, ]a/[a 参数
+  (define-key evil-normal-state-map (kbd "]f")
+              (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "function.outer")))
+  (define-key evil-normal-state-map (kbd "[f")
+              (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "function.outer" t)))
+  (define-key evil-normal-state-map (kbd "]F")
+              (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "function.outer" nil t)))
+  (define-key evil-normal-state-map (kbd "[F")
+              (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "function.outer" t t)))
+  (define-key evil-normal-state-map (kbd "]c")
+              (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "class.outer")))
+  (define-key evil-normal-state-map (kbd "[c")
+              (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "class.outer" t)))
+  (define-key evil-normal-state-map (kbd "]a")
+              (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "parameter.outer")))
+  (define-key evil-normal-state-map (kbd "[a")
+              (lambda () (interactive) (evil-textobj-tree-sitter-goto-textobj "parameter.outer" t))))
 
 ;; 滚动上下文留白（对齐 .ideavimrc scrolloff，兼顾分屏防抖动）
 (setq scroll-margin 8

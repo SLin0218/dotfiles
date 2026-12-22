@@ -141,6 +141,74 @@
   (setq xref-show-definitions-function #'consult-xref
         xref-show-xrefs-function #'consult-xref))
 
+;; 上下文动作菜单 Embark + Consult 联动 + Wgrep 批量重构闭环
+;; 典型用法：consult-ripgrep 搜索 -> C-. (embark-act) -> E (embark-export) ->
+;; 在 grep buffer 中进入 wgrep 模式 (C-c C-p 或 Evil 下 i) 直接编辑并保存落盘
+(use-package embark
+  :bind (("C-."   . embark-act)
+         ("C-;"   . embark-dwim)
+         ("C-h B" . embark-bindings)
+         :map minibuffer-local-map
+         ("C-."   . embark-act)
+         ("C-;"   . embark-dwim)
+         ("M-o"   . embark-act))
+  :custom
+  (embark-quit-after-action '((kill-buffer . nil)
+                              (t . t)))
+  :config
+  ;; 接入内置 which-key：按 C-. / SPC . 后零延迟立刻弹出可视化动作菜单
+  (defun slin/embark-which-key-indicator ()
+    "Display Embark actions immediately via `which-key'."
+    (lambda (&optional keymap targets prefix)
+      (if (null keymap)
+          (which-key--hide-popup-ignore-command)
+        (which-key--show-keymap
+         (if (eq (plist-get (car targets) :type) 'embark-become)
+             "Become"
+           (format "Act on %s '%s'%s"
+                   (plist-get (car targets) :type)
+                   (embark--truncate-target (plist-get (car targets) :target))
+                   (if (cdr targets) "…" "")))
+         (if prefix
+             (pcase (lookup-key keymap prefix 'accept-default)
+               ((and (pred keymapp) km) km)
+               (_ (key-binding prefix 'accept-default)))
+           keymap)
+         nil nil t (lambda (binding)
+                     (not (string-suffix-p "-argument" (cdr binding))))))))
+
+  (setq embark-indicators
+        '(slin/embark-which-key-indicator
+          embark-highlight-indicator
+          embark-isearch-highlight-indicator))
+
+  (defun slin/embark-hide-which-key-indicator (fn &rest args)
+    "Hide the which-key indicator immediately when switching to completing-read prompter."
+    (which-key--hide-popup-ignore-command)
+    (let ((embark-indicators
+           (remq #'slin/embark-which-key-indicator embark-indicators)))
+      (apply fn args)))
+
+  (advice-add #'embark-completing-read-prompter
+              :around #'slin/embark-hide-which-key-indicator)
+
+  ;; 隐藏 Embark Collect/Live buffer 冗余的 modeline 提示
+  (add-to-list 'display-buffer-alist
+               '("\\`\\*Embark Collect \\(Live\\|Completions\\)\\*"
+                 nil
+                 (window-parameters (mode-line-format . none)))))
+
+(use-package embark-consult
+  :after (embark consult)
+  :hook (embark-collect-mode . consult-preview-at-point-mode))
+
+;; 在 grep / ripgrep 导出的结果 Buffer 中直接就地编辑并写回原文件
+(use-package wgrep
+  :defer t
+  :custom
+  (wgrep-auto-save-buffer t)
+  (wgrep-change-readonly-file t))
+
 
 ;; ---------------------------------------------------------------------------
 ;; 2. In-Buffer 代码编辑自动补全 (Corfu + Cape + Kind-Icon + Yasnippet)
