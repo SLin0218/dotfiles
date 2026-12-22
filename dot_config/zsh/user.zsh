@@ -52,6 +52,11 @@ tmuxa () {
   ~/.config/alacritty/tmux-dev.py && tmux a
 }
 
+# Emacs 单进程后台常驻客户端快捷命令
+alias ec='emacsclient -c -n -a ""'
+alias ect='emacsclient -t -a ""'
+alias ekill='emacsclient -e "(save-buffers-kill-emacs)"'
+
 autoload -U add-zsh-hook
 add-zsh-hook chpwd pyvenv_cd
 [[ $PWD != ~ ]] && pyvenv_cd

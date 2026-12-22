@@ -69,7 +69,7 @@
 
 (require 'init-completion)   ; Minibuffer & In-buffer 补全检索 (Vertico, Consult, Corfu, Xref)
 (require 'init-keybinding)   ; Evil 框架与全局 Leader 快捷键映射
-(require 'init-project)      ; 项目管理与多实例会话隔离
+(require 'init-project)      ; 项目管理、单进程后台常驻与工作区隔离
 (require 'init-lang)         ; Tree-sitter 与常见语言 Major Modes
 (require 'init-lsp)          ; LSP 客户端 Eglot 与服务端映射
 (require 'init-java)         ; Java/JDTLS 集成

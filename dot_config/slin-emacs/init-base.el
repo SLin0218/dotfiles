@@ -82,7 +82,8 @@
              (kill-buffer buf))))))))
 
 (use-package exec-path-from-shell
-  :if (and (memq system-type '(darwin gnu/linux)) (display-graphic-p))
+  :if (and (memq system-type '(darwin gnu/linux))
+           (or (display-graphic-p) (daemonp)))
   :config
   (slin/exec-path-from-shell-async))
 

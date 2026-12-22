@@ -1,16 +1,28 @@
-;;; init-project.el --- Project management and per-project sessions  -*- lexical-binding: t; -*-
+;;; init-project.el --- Project management, daemon server and tabspaces  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
 ;;
-;; 项目管理与多实例会话隔离：
-;; project.el 配置、项目根目录探测、desktop 会话保存/恢复、窗口布局与启动项目选择。
+;; 项目管理与单进程后台常驻架构：
+;; 1. Emacs Server/Daemon 常驻支持（支持 emacs --daemon 及 GUI 自动启动 server）。
+;; 2. project.el 项目根目录探测（兼容多模块 Maven/Gradle Java 项目）。
+;; 3. tabspaces + 原生 tab-bar 实现单进程内按项目隔离工作区、Buffer 与 tab-line。
 
 ;;; Code:
 
 (require 'cl-lib)
 
 ;; ---------------------------------------------------------------------------
-;; 1. 项目管理 Project.el
+;; 1. 单进程后台常驻 Server（支持 emacs --daemon 与 emacsclient 秒连）
+;; ---------------------------------------------------------------------------
+(use-package server
+  :ensure nil
+  :if (not noninteractive)
+  :config
+  (unless (or (daemonp) (server-running-p))
+    (server-start)))
+
+;; ---------------------------------------------------------------------------
+;; 2. 项目管理 Project.el
 ;; ---------------------------------------------------------------------------
 (use-package project
   :ensure nil
@@ -58,239 +70,261 @@
           (project-dired "Dired" ?d)
           (project-eshell "Eshell" ?e))))
 
-;; 多实例项目管理：窗口标题显示项目名、支持独立进程与手动选目录、项目级会话自动保存与恢复
-(require 'desktop)
+;; ---------------------------------------------------------------------------
+;; 3. 单进程项目工作区隔离 (Tabspaces + 原生 Tab-bar + Consult)
+;; ---------------------------------------------------------------------------
+(use-package tabspaces
+  :hook (after-init . tabspaces-mode)
+  :custom
+  (tabspaces-use-filtered-buffers-as-default t)
+  (tabspaces-default-tab "Default")
+  (tabspaces-remove-to-default t)
+  (tabspaces-include-buffers '("*scratch*"))
+  ;; 不在项目根目录自动创建 project-todo.org，避免污染仓库
+  (tabspaces-initialize-project-with-todo nil)
+  ;; 在工作区的非项目 buffer（如 *scratch*）中仍可识别所属工作区项目
+  (tabspaces-project-fallback-to-tab t)
+  ;; C-x p p 切换项目时同样自动复用或新建对应工作区 Tab
+  (tabspaces-project-switch-opens-workspace t)
+  ;; 会话统一存放在 ~/.config/emacs/.cache/tabspaces，不污染项目目录
+  (tabspaces-session t)
+  (tabspaces-session-auto-restore nil)
+  (tabspaces-session-file (expand-file-name ".cache/tabspaces/tabsession.el" user-emacs-directory))
+  (tabspaces-session-project-session-store
+   (expand-file-name ".cache/tabspaces/" user-emacs-directory))
+  :config
+  (let ((session-dir (expand-file-name ".cache/tabspaces/" user-emacs-directory)))
+    (unless (file-directory-p session-dir)
+      (make-directory session-dir t)))
 
-(defvar slin/current-project-root nil
-  "当前 Emacs 实例绑定的项目根目录，用于项目级会话保存与窗口标题显示。")
+  ;; -------------------------------------------------------------------------
+  ;; 修正公共 Buffer（如 *scratch*）跨工作区共享导致 default-directory 串项目的问题：
+  ;; 1. 切换工作区时同步更新 *scratch* 的 default-directory 为当前工作区项目根；
+  ;; 2. 非文件 Buffer 下 Consult / recentf 过滤优先以当前 tabspaces 工作区项目根为准。
+  ;; -------------------------------------------------------------------------
+  (defun slin/workspace-project-root (&optional tab-name)
+    "返回当前（或指定 TAB-NAME）tabspaces 工作区绑定的项目根目录，未绑定时返回 nil。"
+    (when (and (bound-and-true-p tab-bar-mode)
+               (boundp 'tabspaces-project-tab-map))
+      (let* ((name (or tab-name (alist-get 'name (tab-bar--current-tab))))
+             (root (car (rassoc name tabspaces-project-tab-map))))
+        (when (and root (file-directory-p root))
+          (file-name-as-directory (expand-file-name root))))))
 
-(defconst slin/project-session-base-dir
-  (expand-file-name ".cache/project-sessions" user-emacs-directory)
-  "各项目独立 desktop 会话缓存根目录（不污染项目仓库）。")
+  (defun slin/sync-scratch-directory (&rest _)
+    "切换工作区时，将 *scratch* 的 `default-directory' 同步到当前工作区项目根目录。"
+    (when-let* ((scratch (get-buffer "*scratch*")))
+      (let ((ws-root (slin/workspace-project-root)))
+        (with-current-buffer scratch
+          (setq default-directory (or ws-root (expand-file-name "~/")))))))
 
-(setq desktop-save t
-      desktop-load-locked-desktop 'check-pid
-      desktop-restore-frames nil
-      desktop-restore-eager 5
-      desktop-auto-save-timeout nil
-      desktop-modes-not-to-save
-      '(tags-table-mode dired-mode treemacs-mode magit-mode magit-status-mode
-        vterm-mode eshell-mode compilation-mode help-mode helpful-mode))
+  (add-hook 'tab-bar-tab-post-select-functions #'slin/sync-scratch-directory)
 
+  (defun slin/consult-project-root (may-prompt)
+    "供 `consult-project-function' 使用：非文件 Buffer 优先采用当前工作区项目根，避免 *scratch* 串项目。"
+    (or (and (not buffer-file-name)
+             (slin/workspace-project-root))
+        (when-let* ((proj (project-current may-prompt)))
+          (project-root proj))))
+
+  ;; 接入 Consult 2026 原生缓冲源与项目级 Recentf 隔离：
+  ;; - `consult-buffer' 默认仅显示当前工作区 Buffer + 当前项目最近文件
+  ;; - 按 `o SPC' 查看其他工作区 Buffer，按 `F SPC' 查看全局所有项目最近文件
+  (with-eval-after-load 'consult
+    (setq consult-buffer-list-function #'tabspaces-local-buffer-list)
+    (setq consult-project-function #'slin/consult-project-root)
+    (defvar slin/consult-source-global-recent-file
+      `(:name "Global File"
+        :narrow ?F
+        :hidden t
+        ,@(cl-loop for (k v) on consult-source-recent-file by #'cddr
+                   unless (memq k '(:name :narrow :hidden))
+                   append (list k v)))
+      "Hidden global recentf source for `consult-buffer' (narrow with `F SPC').")
+    (setq consult-buffer-sources
+          '(consult-source-buffer
+            consult-source-hidden-buffer
+            consult-source-modified-buffer
+            consult-source-other-buffer
+            consult-source-project-recent-file
+            slin/consult-source-global-recent-file
+            consult-source-buffer-register
+            consult-source-file-register
+            consult-source-bookmark
+            consult-source-project-buffer-hidden
+            consult-source-project-root-hidden))))
+
+(defun slin/project-recent-file ()
+  "按当前工作区/项目根目录过滤最近打开的文件；若不在项目中或无项目历史，回退到全局 `consult-recent-file'。"
+  (interactive)
+  (require 'consult)
+  (require 'recentf)
+  (let* ((root (or (and (not buffer-file-name)
+                        (fboundp 'slin/workspace-project-root)
+                        (slin/workspace-project-root))
+                   (consult--project-root)))
+         (root-expanded (and root (file-name-as-directory (expand-file-name root))))
+         (ignore-case (eq system-type 'windows-nt))
+         (proj-files
+          (when root-expanded
+            (cl-loop for f in recentf-list
+                     for exp = (expand-file-name f)
+                     when (string-prefix-p root-expanded exp ignore-case)
+                     collect (file-relative-name exp root-expanded)))))
+    (if proj-files
+        (let ((default-directory root-expanded))
+          (find-file
+           (consult--read
+            proj-files
+            :prompt (format "Project recent (%s): "
+                            (file-name-nondirectory (directory-file-name root-expanded)))
+            :sort nil
+            :require-match t
+            :category 'file
+            :state (consult--file-preview)
+            :history 'file-name-history)))
+      (consult-recent-file))))
+
+;; 窗口标题动态显示当前工作区编号、名称与当前 Buffer（在 *scratch* 中同样明确）
 (setq frame-title-format
       '(:eval
-        (let* ((proj-root (or slin/current-project-root
-                              (when-let* ((proj (and (fboundp 'project-current) (project-current nil))))
-                                (project-root proj))))
-               (proj-name (when proj-root
-                            (file-name-nondirectory (directory-file-name proj-root)))))
-          (if proj-name
-              (format "Emacs - %s (%s)" proj-name (buffer-name))
+        (let* ((tab-idx (when (bound-and-true-p tab-bar-mode)
+                          (1+ (or (tab-bar--current-tab-index) 0))))
+               (tab-name (when (bound-and-true-p tab-bar-mode)
+                           (alist-get 'name (tab-bar--current-tab))))
+               (proj (and (fboundp 'project-current) (project-current nil)))
+               (proj-name (when proj
+                            (file-name-nondirectory
+                             (directory-file-name (project-root proj)))))
+               (ctx (or (and tab-name (not (string= tab-name "*scratch*")) tab-name)
+                        proj-name
+                        tab-name)))
+          (if ctx
+              (format "Emacs - [%s%s] (%s)"
+                      (if tab-idx (format "%d:" tab-idx) "")
+                      ctx
+                      (buffer-name))
             (format "Emacs - %s" (buffer-name))))))
 
-(defun slin/project-session-path (project-root)
-  "返回 PROJECT-ROOT 对应的会话目录路径（不创建目录）。"
-  (expand-file-name (md5 (file-name-as-directory (expand-file-name project-root)))
-                    slin/project-session-base-dir))
+;; ---------------------------------------------------------------------------
+;; 4. Daemon 断连/重连无缝保留工作区、Buffer 与窗口布局
+;; ---------------------------------------------------------------------------
+;; Emacs 的 tab-bar 与 tabspaces 绑定在 Frame 上；关闭最后一个客户端 Frame 时
+;; 若不缓存，下次 `emacsclient -c` 会创建空白 Frame，导致已打开的 Buffer 与工作区
+;; 被隐藏在全局 buffer-list 中看似“丢失”。这里在关闭最后一个真实客户端 Frame 时
+;; 将所有工作区 Tab、Buffer 列表与分屏布局快照保存在 Daemon 内存中，重连时自动还原。
+(defvar slin/daemon--saved-frame-state nil
+  "Daemon 内存中缓存的最后一个客户端 Frame 的工作区与分屏状态。")
 
-(defun slin/project-session-dir (project-root)
-  "返回 PROJECT-ROOT 对应的独立会话目录并确保存在。"
-  (let ((dir (slin/project-session-path project-root)))
-    (unless (file-directory-p dir)
-      (make-directory dir t))
-    dir))
+(defun slin/daemon--real-frames (&optional exclude-frame)
+  "返回除 daemon 虚拟终端 Frame 与 EXCLUDE-FRAME 之外的所有存活客户端 Frame。"
+  (cl-remove-if
+   (lambda (f)
+     (or (eq f exclude-frame)
+         (not (frame-live-p f))
+         (and (boundp 'terminal-frame) (eq f terminal-frame))))
+   (frame-list)))
 
-(defun slin/project-last-opened (root)
-  "返回 ROOT 项目最近一次打开的时间值，无记录时返回 nil。"
-  (let ((file (expand-file-name "last-opened" (slin/project-session-path root))))
-    (when (file-exists-p file)
-      (ignore-errors
-        (seconds-to-time
-         (string-to-number
-          (with-temp-buffer (insert-file-contents file) (buffer-string))))))))
+(defun slin/daemon-save-frame-tabs (frame)
+  "在关闭最后一个客户端 FRAME 时，将所有 tabspaces 工作区与分屏布局缓存到 Daemon 内存。"
+  (when (and (daemonp)
+             (frame-live-p frame)
+             (not (and (boundp 'terminal-frame) (eq frame terminal-frame)))
+             (null (slin/daemon--real-frames frame)))
+    (with-selected-frame frame
+      (let* ((tabs (and (bound-and-true-p tab-bar-mode) (tab-bar-tabs frame)))
+             (active-idx (or (and tabs (tab-bar--current-tab-index)) 0))
+             (saved-tabs
+              (if tabs
+                  (cl-loop for tab in tabs
+                           for i from 0
+                           for bufs = (if (fboundp 'tabspaces--buffer-list)
+                                          (tabspaces--buffer-list frame i)
+                                        (frame-parameter frame 'buffer-list))
+                           for live-bufs = (cl-remove-if-not #'buffer-live-p bufs)
+                           for ws = (if (= i active-idx)
+                                        (ignore-errors (window-state-get (frame-root-window frame)))
+                                      (alist-get 'ws tab))
+                           collect (list :name (alist-get 'name tab)
+                                         :explicit-name (alist-get 'explicit-name tab)
+                                         :buffers live-bufs
+                                         :ws ws))
+                (list (list :name "Default"
+                            :explicit-name t
+                            :buffers (cl-remove-if-not #'buffer-live-p
+                                                       (frame-parameter frame 'buffer-list))
+                            :ws (ignore-errors (window-state-get (frame-root-window frame))))))))
+        (setq slin/daemon--saved-frame-state
+              (list :active-index active-idx
+                    :tabs saved-tabs))))))
 
-(defun slin/project--known-roots-by-recency ()
-  "返回已知项目根目录，按最近打开时间倒序，并过滤掉 Emacs 自身的数据目录。"
-  (let ((user-dir (file-name-as-directory user-emacs-directory)))
-    (sort (cl-remove-if-not
-           (lambda (root) (and (file-directory-p root)
-                               (not (string-prefix-p user-dir root))))
-           (project-known-project-roots))
-          (lambda (a b)
-            (time-less-p (or (slin/project-last-opened b) 0)
-                         (or (slin/project-last-opened a) 0))))))
+(defun slin/daemon--attach-buffers-to-frame (frame bufs)
+  "将 BUFS 挂载到 FRAME 的 buffer-list 中，并尽量显示首个文件 Buffer。"
+  (let ((live-bufs (cl-remove-if-not #'buffer-live-p bufs)))
+    (when live-bufs
+      (set-frame-parameter frame 'buffer-list
+                           (delete-dups (append live-bufs
+                                                (frame-parameter frame 'buffer-list))))
+      (when-let* ((first-file (cl-find-if #'buffer-file-name live-bufs)))
+        (unless (buffer-file-name (window-buffer (frame-selected-window frame)))
+          (set-window-buffer (frame-selected-window frame) first-file))))))
 
-(defun slin/project--remember (dir)
-  "将 DIR 记入 project.el 已保存项目列表（兼容无 Git 标记的普通目录）。"
-  (require 'project)
-  (if-let* ((proj (project-current nil dir)))
-      (project-remember-project proj)
-    (when (fboundp 'project--remember-dir)
-      (project--remember-dir dir))))
+(defun slin/daemon-restore-frame-tabs (&optional frame)
+  "在 Daemon 重连创建首个新客户端 FRAME 时，自动还原工作区、Buffer 与分屏布局。"
+  (let ((target (or frame (selected-frame))))
+    (when (and (daemonp)
+               (frame-live-p target)
+               (not (and (boundp 'terminal-frame) (eq target terminal-frame)))
+               (= (length (slin/daemon--real-frames)) 1))
+      (with-selected-frame target
+        (let* ((requested-buf (let ((b (window-buffer (frame-selected-window target))))
+                                (and (buffer-live-p b) (buffer-file-name b) b)))
+               (state slin/daemon--saved-frame-state))
+          (cond
+           ;; 1. 有上次关闭前保存的工作区快照 -> 逐个恢复所有 Tab 与分屏
+           (state
+            (setq slin/daemon--saved-frame-state nil)
+            (let* ((saved-tabs (plist-get state :tabs))
+                   (active-idx (or (plist-get state :active-index) 0))
+                   (tab-bar-new-tab-choice (lambda () (get-buffer-create "*scratch*"))))
+              (cl-loop for entry in saved-tabs
+                       for i from 0
+                       for name = (plist-get entry :name)
+                       for explicit-p = (plist-get entry :explicit-name)
+                       for live-bufs = (cl-remove-if-not #'buffer-live-p (plist-get entry :buffers))
+                       for ws = (plist-get entry :ws)
+                       do
+                       (when (> i 0)
+                         (tab-bar-new-tab))
+                       (when (and explicit-p name (not (string-empty-p name)))
+                         (tab-bar-rename-tab name))
+                       (when live-bufs
+                         (set-frame-parameter target 'buffer-list live-bufs)
+                         (set-frame-parameter target 'buried-buffer-list nil))
+                       (unless (and ws
+                                    (ignore-errors
+                                      (window-state-put ws (frame-root-window target) 'safe)
+                                      t))
+                         (slin/daemon--attach-buffers-to-frame target live-bufs)))
+              (when (and (> (length saved-tabs) 1)
+                         (< active-idx (length saved-tabs)))
+                (tab-bar-select-tab (1+ active-idx)))
+              ;; 若本次 emacsclient 显式指定打开了某个文件，恢复完工作区后聚焦该文件
+              (when (and requested-buf (buffer-live-p requested-buf))
+                (switch-to-buffer requested-buf))))
+           ;; 2. 兜底：无快照但 Daemon 中已有存活文件 Buffer -> 自动挂载回当前 Frame
+           (t
+            (let* ((local-files (cl-remove-if-not
+                                 #'buffer-file-name
+                                 (if (fboundp 'tabspaces-local-buffer-list)
+                                     (tabspaces-local-buffer-list target)
+                                   (frame-parameter target 'buffer-list))))
+                   (global-files (cl-remove-if-not #'buffer-file-name (buffer-list))))
+              (when (and (null local-files) global-files)
+                (slin/daemon--attach-buffers-to-frame target global-files))))))))))
 
-(defun slin/project--read-saved-dir (prompt)
-  "从已保存项目列表中选择目录，或通过交互方式手动浏览选择新项目路径。"
-  (require 'project)
-  (require 'consult)
-  (project--ensure-read-project-list)
-  (let* ((browse-label "[+ 手动选择其他目录...]")
-         (candidates (append (slin/project--known-roots-by-recency) (list browse-label)))
-         (choice (consult--read candidates
-                                :prompt prompt
-                                :sort nil
-                                :annotate
-                                (lambda (cand)
-                                  (when-let* ((time (slin/project-last-opened cand)))
-                                    (format "上次打开 %s"
-                                            (format-time-string "%Y-%m-%d %H:%M" time)))))))
-    (when (and choice (not (string-empty-p choice)))
-      (let* ((raw-dir (if (string= choice browse-label)
-                          (let ((default-dir (if (file-directory-p "~/Workspace/")
-                                                 "~/Workspace/"
-                                               "~/")))
-                            (read-directory-name "Select project directory: " default-dir nil t))
-                        choice))
-             (expanded (file-name-as-directory (expand-file-name raw-dir))))
-        (unless (file-directory-p expanded)
-          (user-error "项目目录不存在: %s" expanded))
-        (slin/project--remember expanded)
-        expanded))))
-
-(defun slin/project-setup-recentf (root session-dir)
-  "将 `recentf' 切换到项目专属存储文件，实现多实例隔离。
-首次为项目创建时，会从全局历史中自动筛选属于 ROOT 的记录作为初始列表。"
-  (require 'recentf)
-  (let* ((proj-recentf (expand-file-name "recentf" session-dir))
-         (prev-list recentf-list))
-    (setq recentf-save-file proj-recentf)
-    (if (file-exists-p proj-recentf)
-        (progn
-          (setq recentf-list nil)
-          (let ((inhibit-message t))
-            (recentf-load-list)))
-      (setq recentf-list
-            (cl-remove-if-not
-             (lambda (f)
-               (string-prefix-p root (expand-file-name f)))
-             prev-list)))))
-
-(defun slin/project-save-window-state (session-dir)
-  "将当前帧编辑区的分屏布局（不含 treemacs 侧边窗口）写入会话目录。"
-  (let ((state (window-state-get (window-main-window (selected-frame)) t)))
-    (with-temp-file (expand-file-name "window-state" session-dir)
-      (let ((print-length nil)
-            (print-level nil))
-        (prin1 state (current-buffer))))))
-
-(defun slin/project-restore-window-state (session-dir)
-  "从会话目录恢复编辑区分屏布局，记录中引用的缓冲区不存在时跳过。"
-  (let ((file (expand-file-name "window-state" session-dir)))
-    (when (file-exists-p file)
-      (let ((state (ignore-errors
-                     (with-temp-buffer
-                       (insert-file-contents file)
-                       (read (current-buffer))))))
-        (when (and (consp state)
-                   (cl-every #'get-buffer (window-state-buffers state)))
-          (ignore-errors
-            (window-state-put state (window-main-window) 'safe)))))))
-
-(defun slin/project-save-session ()
-  "保存当前实例绑定项目的窗口布局、打开的文件与项目专属 recentf。"
-  (when (and slin/current-project-root
-             (not noninteractive)
-             (file-directory-p slin/current-project-root))
-    (let ((session-dir (slin/project-session-dir slin/current-project-root)))
-      (ignore-errors
-        (desktop-save session-dir t))
-      (ignore-errors
-        (slin/project-save-window-state session-dir))
-      (when (fboundp 'slin/treemacs-save-session-state)
-        (ignore-errors
-          (slin/treemacs-save-session-state)))
-      (when (bound-and-true-p recentf-mode)
-        (ignore-errors
-          (recentf-save-list))))))
-
-(defun slin/project-activate (dir)
-  "将当前 Emacs 实例绑定到项目 DIR，若有已保存会话则自动恢复，否则打开项目目录。"
-  (let* ((root (file-name-as-directory (expand-file-name dir)))
-         (session-dir (slin/project-session-dir root))
-         (desktop-file (expand-file-name desktop-base-file-name session-dir)))
-    (setq slin/current-project-root root
-          default-directory root)
-    (slin/project--remember root)
-    (slin/project-setup-recentf root session-dir)
-    ;; treemacs 工作区持久化文件按项目隔离，首次加载 treemacs 时读取该变量
-    (setq treemacs-persist-file (expand-file-name "treemacs-persist" session-dir))
-    (with-temp-file (expand-file-name "last-opened" session-dir)
-      (insert (format-time-string "%s")))
-    (if (file-exists-p desktop-file)
-        (progn
-          (desktop-read session-dir)
-          ;; 若旧会话中缓存了 fundamental-mode 的文件，重新按 auto-mode-alist 识别模式
-          (dolist (buf (buffer-list))
-            (with-current-buffer buf
-              (when (and buffer-file-name (eq major-mode 'fundamental-mode))
-                (normal-mode))))
-          (slin/project-restore-window-state session-dir)
-          ;; 退出前文件树是打开的就重新显示（desktop 不保存 treemacs 窗口）
-          (when (fboundp 'slin/treemacs-restore-visibility)
-            (slin/treemacs-restore-visibility))
-          (message "已恢复项目会话: %s" (file-name-nondirectory (directory-file-name root))))
-      (dired root))))
-
-(defun slin/project-open-in-new-instance (&optional dir)
-  "像 IDEA 多窗口一样，启动一个全新的独立 Emacs 进程打开已保存或手动选择的项目。"
-  (interactive)
-  (let ((target (or dir (slin/project--read-saved-dir "New Emacs instance for project: "))))
-    (when target
-      (let* ((target (file-name-as-directory (expand-file-name target)))
-             (default-directory target)
-             (proj-name (file-name-nondirectory (directory-file-name target)))
-             (title (format "Emacs - %s" proj-name)))
-        (unless (file-directory-p target)
-          (user-error "项目目录不存在: %s" target))
-        (cond
-         ((eq system-type 'darwin)
-          (start-process "emacs-instance" nil
-                         "open" "-n" "-a" "Emacs" "--args" "--chdir" target target))
-         ((eq system-type 'windows-nt)
-          (let* ((exe (expand-file-name invocation-name invocation-directory))
-                 (runemacs (expand-file-name "runemacs.exe" (file-name-directory exe)))
-                 (program (cond ((file-exists-p runemacs) runemacs)
-                                ((file-exists-p (concat exe ".exe")) (concat exe ".exe"))
-                                (t exe))))
-            (start-process "emacs-instance" nil
-                           program "--chdir" target "--title" title target)))
-         (t
-          ;; setsid -f 让新实例脱离当前 Emacs 的进程组和会话，
-          ;; 避免关闭当前实例时子进程被一起杀掉
-          (call-process "setsid" nil nil nil "-f"
-                        (expand-file-name invocation-name invocation-directory)
-                        "--chdir" target "--title" title target)))
-        (message "已在新 Emacs 实例中打开项目: %s" proj-name)))))
-
-(defun slin/startup-select-project ()
-  "启动时处理项目会话：带目录参数则自动恢复该项目会话，无参数则弹出项目选择器。"
-  (when (and (not noninteractive)
-             (not (daemonp)))
-    (cond
-     ;; 1. 通过目录参数启动（例如从新实例拉起）：自动绑定并恢复该项目会话
-     ((derived-mode-p 'dired-mode)
-      (let ((dir (file-name-as-directory (expand-file-name default-directory))))
-        (slin/project-activate dir)))
-     ;; 2. 无文件/目录参数启动：弹出已保存项目选择器（支持手动浏览目录）
-     ((not buffer-file-name)
-      (condition-case nil
-          (when-let* ((dir (slin/project--read-saved-dir "Open saved project (C-g for scratch): ")))
-            (slin/project-activate dir))
-        (quit nil))))))
-
-(add-hook 'emacs-startup-hook
-          (lambda ()
-            (run-at-time 0.05 nil #'slin/startup-select-project)))
-(add-hook 'kill-emacs-hook #'slin/project-save-session)
+(add-hook 'delete-frame-functions #'slin/daemon-save-frame-tabs)
+(add-hook 'server-after-make-frame-hook #'slin/daemon-restore-frame-tabs)
 
 ;; ---------------------------------------------------------------------------
 ;; 按项目环境变量隔离 (Envrc / Direnv)

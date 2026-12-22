@@ -28,13 +28,14 @@
   (evil-set-leader '(normal visual) (kbd "SPC") nil)
 
   ;; File 操作
-  (evil-define-key 'normal 'global (kbd "<leader>fr") 'consult-recent-file)
+  (evil-define-key 'normal 'global (kbd "<leader>fr") 'slin/project-recent-file)
+  (evil-define-key 'normal 'global (kbd "<leader>fR") 'consult-recent-file)
   (evil-define-key 'normal 'global (kbd "<leader>ff") 'find-file)
   (evil-define-key 'normal 'global (kbd "<leader>fd") 'dired)
   (evil-define-key 'normal 'global (kbd "<leader>fj") 'dired-jump)
   (evil-define-key 'normal 'global (kbd "<leader>fl") 'treemacs-find-file)
 
-  ;; Buffer 操作（多实例物理隔离后直接操作当前实例全部 Buffer）
+  ;; Buffer 操作（默认限定当前 tabspaces 工作区；consult-buffer 内按 o SPC 可看全局）
   (evil-define-key 'normal 'global (kbd "<leader>bb") 'consult-buffer)
   (evil-define-key 'normal 'global (kbd "<leader>bk") 'kill-buffer)
   (evil-define-key 'normal 'global (kbd "<leader>bx") 'kill-current-buffer)
@@ -146,29 +147,48 @@
   (global-set-key (kbd "C-<tab>") 'tab-line-switch-to-next-tab)
   (global-set-key (kbd "C-S-<tab>") 'tab-line-switch-to-prev-tab)
   (global-set-key (kbd "<C-iso-lefttab>") 'tab-line-switch-to-prev-tab)
+  (global-set-key (kbd "C-S-<iso-lefttab>") 'tab-line-switch-to-prev-tab)
   (evil-define-key '(normal insert visual) 'global (kbd "C-<tab>") 'tab-line-switch-to-next-tab)
   (evil-define-key '(normal insert visual) 'global (kbd "C-S-<tab>") 'tab-line-switch-to-prev-tab)
   (evil-define-key '(normal insert visual) 'global (kbd "<C-iso-lefttab>") 'tab-line-switch-to-prev-tab)
+  (evil-define-key '(normal insert visual) 'global (kbd "C-S-<iso-lefttab>") 'tab-line-switch-to-prev-tab)
   (evil-define-key 'normal 'global (kbd "<leader>t]") 'tab-line-switch-to-next-tab)
   (evil-define-key 'normal 'global (kbd "<leader>t[") 'tab-line-switch-to-prev-tab)
   (evil-define-key 'normal 'global (kbd "<leader>tc") 'kill-current-buffer)
   (evil-define-key 'normal 'global (kbd "<leader>tq") 'kill-current-buffer)
   (evil-define-key 'normal 'global (kbd "<leader>to") 'slin/kill-other-file-buffers)
 
-  ;; 项目 (Project) 操作
+  ;; 项目与工作区 (Project.el + Tabspaces 单进程逻辑隔离)
   (evil-define-key 'normal 'global (kbd "<leader>p") project-prefix-map)
-  ;; 切换项目一律在新实例中打开，保持一个实例只对应一个项目；原地切换仍可用 C-x p p
-  (evil-define-key 'normal 'global (kbd "<leader>pp") 'slin/project-open-in-new-instance)
-  (evil-define-key 'normal 'global (kbd "<leader>pP") 'slin/project-open-in-new-instance)
+  (evil-define-key 'normal 'global (kbd "<leader>pp") 'tabspaces-open-or-create-project-and-workspace)
+  (evil-define-key 'normal 'global (kbd "<leader>pP") 'project-switch-project)
+  (evil-define-key 'normal 'global (kbd "<leader>pw") 'tabspaces-switch-or-create-workspace)
+  (evil-define-key 'normal 'global (kbd "<leader>pq") 'tabspaces-kill-buffers-close-workspace)
+  (evil-define-key 'normal 'global (kbd "<leader>p]") 'tab-bar-switch-to-next-tab)
+  (evil-define-key 'normal 'global (kbd "<leader>p[") 'tab-bar-switch-to-prev-tab)
   (evil-define-key 'normal 'global (kbd "<leader>pf") 'project-find-file)
   (evil-define-key 'normal 'global (kbd "<leader>pd") 'project-dired)
-  (evil-define-key 'normal 'global (kbd "<leader>pb") 'project-switch-to-buffer)
+  (evil-define-key 'normal 'global (kbd "<leader>pb") 'tabspaces-switch-to-buffer)
+  (evil-define-key 'normal 'global (kbd "<leader>ps") 'tabspaces-save-session)
+  (evil-define-key 'normal 'global (kbd "<leader>pr") 'tabspaces-restore-session)
   ;; Envrc / direnv 项目环境管理 (SPC E i/a/d/r/l)
   (evil-define-key 'normal 'global (kbd "<leader>Ei") 'slin/envrc-init)
   (evil-define-key 'normal 'global (kbd "<leader>Ea") 'envrc-allow)
   (evil-define-key 'normal 'global (kbd "<leader>Ed") 'envrc-deny)
   (evil-define-key 'normal 'global (kbd "<leader>Er") 'envrc-reload)
   (evil-define-key 'normal 'global (kbd "<leader>El") 'envrc-show-log)
+  (evil-define-key 'normal 'global (kbd "<leader><tab>") 'tab-bar-switch-to-recent-tab)
+  ;; SPC 1~9 按编号直达对应项目工作区
+  (dotimes (i 9)
+    (let ((n (1+ i)))
+      (evil-define-key 'normal 'global (kbd (format "<leader>%d" n))
+        (lambda ()
+          (interactive)
+          (tab-bar-select-tab n)))))
+
+  ;; Daemon 客户端退出：qq 仅关闭当前窗口保持后台常驻，qQ 彻底关闭后台服务
+  (evil-define-key 'normal 'global (kbd "<leader>qq") 'delete-frame)
+  (evil-define-key 'normal 'global (kbd "<leader>qQ") 'save-buffers-kill-emacs)
 
   ;; Git diff-hl 跳转
   (evil-define-key 'normal 'global (kbd "<leader>vn") 'diff-hl-next-hunk)

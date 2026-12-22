@@ -52,8 +52,9 @@
           (when (member "Segoe UI Emoji" (font-family-list))
             (set-fontset-font t 'emoji (font-spec :family "Segoe UI Emoji") nil 'append)))))))
 
-(if (daemonp)
-    (add-hook 'after-make-frame-functions #'load-font-setup)
+;; Daemon / emacsclient 多 Frame 兼容：每个新建 GUI Frame 自动应用字体
+(add-hook 'after-make-frame-functions #'load-font-setup)
+(when (display-graphic-p)
   (load-font-setup))
 
 ;; WSL 环境专享：GUI Org 表格像素级自动对齐
@@ -70,6 +71,8 @@
   :config
   (setq doom-modeline-bar-width 0)
   (setq doom-modeline-buffer-file-name-style 'truncate-nil)
+  ;; 工作区已由顶部 tab-bar 清晰展示，底部状态栏不再重复显示
+  (setq doom-modeline-workspace-name nil)
 
   (defun slin/setup-modeline-separator ()
     "Add top border separator between buffer and mode-line matching theme in GUI."
@@ -86,36 +89,100 @@
                                    (when (fboundp 'slin/setup-ediff-faces)
                                      (slin/setup-ediff-faces)))))
 
-;; Catppuccin 主题
+;; Catppuccin 主题 (Daemon 模式下直接加载，确保 GUI/TTY 客户端均立即生效)
 (use-package catppuccin-theme
   :init
   (setq catppuccin-flavor 'mocha)
   :config
-  (defvar slin/theme-loaded nil)
-  (defun slin/load-theme-once (frame)
-    (with-selected-frame frame
-      (when (and (display-graphic-p frame)
-                 (not slin/theme-loaded))
-        (setq catppuccin-flavor 'mocha)
-        (load-theme 'catppuccin :no-confirm)
-        (setq slin/theme-loaded t))))
-  (if (daemonp)
-      (add-hook 'after-make-frame-functions #'slin/load-theme-once)
-    (setq catppuccin-flavor 'mocha)
-    (load-theme 'catppuccin :no-confirm)))
+  (load-theme 'catppuccin :no-confirm))
 
 ;; ---------------------------------------------------------------------------
-;; IDEA 风格顶栏文件标签页 (内置 tab-line，仅显示已打开的文件 Buffer，顺序稳定)
+;; 顶部第一层：项目工作区条 (内置 tab-bar，配合 tabspaces 实现单进程多项目隔离)
+;; 视觉层次：最深底色 crust + 紧凑字号 0.92 + 蓝青色胶囊高亮，与下方 mantle/mauve
+;; 的 tab-line 文件标签栏在明度、字号、色相与形态上形成清晰两级区分
 ;; ---------------------------------------------------------------------------
-(tab-bar-mode -1)
+(use-package tab-bar
+  :ensure nil
+  :custom
+  (tab-bar-show 1)                      ; 仅在 >=2 个工作区时显示，单项目自动隐藏
+  (tab-bar-auto-width nil)              ; 禁止自动拉伸填满整行右侧
+  (tab-bar-new-button-show nil)
+  (tab-bar-close-button-show nil)
+  (tab-bar-tab-hints nil)               ; 由自定义格式函数输出等宽编号与图标
+  (tab-bar-separator " ")
+  (tab-bar-format '(slin/tab-bar-format-tabs slin/tab-bar-format-tail))
+  :config
+  ;; 释放 tab-bar-mode 默认抢占的 C-Tab / C-S-Tab，统一交由 tab-line 切换文件标签
+  ;; （项目工作区切换使用 SPC 1~9 / SPC TAB / g t / g T / SPC p w）
+  (define-key tab-bar-mode-map (kbd "C-<tab>") nil)
+  (define-key tab-bar-mode-map (kbd "C-S-<tab>") nil)
+  (define-key tab-bar-mode-map (kbd "C-S-<iso-lefttab>") nil)
 
+  (defun slin/tab-bar-format-tabs ()
+    "去掉 `tab-bar-format-tabs' 首个标签前多余的 `sep-1' 空白，使工作区栏严格左对齐边缘。"
+    (let ((items (tab-bar-format-tabs)))
+      (if (and items (eq (caar items) 'sep-1))
+          (cdr items)
+        items)))
+
+  (defun slin/tab-bar-format-tail ()
+    "用 `tab-bar' 底色收尾，防止 Emacs 把最后一个标签的背景延伸填满到屏幕右边缘。"
+    `((slin-tail menu-item ,(propertize " " 'face 'tab-bar) ignore)))
+
+  (defun slin/tab-bar-tab-name-format (tab i)
+    "以等宽紧凑胶囊格式渲染项目工作区 Tab：图标 + 编号 + 定宽项目名。"
+    (let* ((current-p (eq (car tab) 'current-tab))
+           (raw-name (or (alist-get 'name tab) ""))
+           (name (if (> (length raw-name) 12)
+                     (concat (substring raw-name 0 11) "…")
+                   (format "%-12s" raw-name)))
+           (icon (if current-p "󰝰" "󰉋"))
+           (face (if current-p 'tab-bar-tab 'tab-bar-tab-inactive)))
+      (propertize (format " %s %d %s " icon i name) 'face face)))
+
+  (setq tab-bar-tab-name-format-function #'slin/tab-bar-tab-name-format)
+
+  (defun slin/setup-tab-bar-faces ()
+    "Catppuccin Mocha 工作区顶栏配色：用 crust 色上下外边框制造与下方 tab-line 的清晰垂直间隙。"
+    (when (featurep 'catppuccin-theme)
+      (let ((bg-crust    (catppuccin-color 'crust))
+            (bg-surface0 (catppuccin-color 'surface0))
+            (fg-active   (catppuccin-color 'crust))
+            (bg-active   (catppuccin-color 'sapphire))
+            (fg-inactive (catppuccin-color 'overlay1)))
+        (set-face-attribute 'tab-bar nil
+                            :background bg-crust
+                            :foreground fg-inactive
+                            :height 0.92
+                            :box nil)
+        ;; 关键：用与底栏同色 (crust) 的 5px 上下边框包裹标签，
+        ;; 既保持标签本身紧凑不臃肿，又在上下形成真正的视觉留白间隙
+        (set-face-attribute 'tab-bar-tab nil
+                            :background bg-active
+                            :foreground fg-active
+                            :weight 'bold
+                            :underline nil
+                            :box `(:line-width (1 . 5) :color ,bg-crust :style nil))
+        (set-face-attribute 'tab-bar-tab-inactive nil
+                            :background bg-surface0
+                            :foreground fg-inactive
+                            :weight 'normal
+                            :underline nil
+                            :box `(:line-width (1 . 5) :color ,bg-crust :style nil)))))
+
+  (slin/setup-tab-bar-faces)
+  (advice-add 'load-theme :after (lambda (&rest _) (slin/setup-tab-bar-faces))))
+
+;; ---------------------------------------------------------------------------
+;; 顶栏文件标签页 (内置 tab-line，自动按当前 tabspaces 工作区过滤，顺序稳定)
+;; ---------------------------------------------------------------------------
 (use-package tab-line
   :ensure nil
   :hook (after-init . global-tab-line-mode)
   :custom
-  (tab-line-new-button-show nil)        ; IDEA 风格不显示 "+" 按钮
+  (tab-line-new-button-show nil)        ; 不显示 "+" 按钮
   (tab-line-close-button-show t)        ; 显示关闭按钮
-  (tab-line-separator "")               ; 去掉默认竖线分隔符
+  (tab-line-separator " ")              ; 文件标签间留出轻微水平间隙，首标签仍紧贴左边缘
   (tab-line-exclude-modes
    '(treemacs-mode completion-list-mode helpful-mode help-mode
                    messages-buffer-mode special-mode magit-mode magit-status-mode
@@ -144,8 +211,15 @@
          (buffer-file-name buf)
          (not (string-prefix-p " " (buffer-name buf)))))
 
+  (defun slin/tab-line--workspace-buffers ()
+    "返回当前工作区范围内的 Buffer 列表（未启用 tabspaces 时回退到全局 buffer-list）。"
+    (if (and (bound-and-true-p tabspaces-mode)
+             (fboundp 'tabspaces-local-buffer-list))
+        (tabspaces-local-buffer-list)
+      (buffer-list)))
+
   (defun slin/tab-line-tabs ()
-    "返回按打开顺序排列的文件 Buffer 列表。"
+    "返回当前工作区下按打开顺序排列的文件 Buffer 列表。"
     ;; 清理已关闭的 buffer
     (setq slin/tab-line-buffer-order
           (cl-remove-if-not #'slin/tab-line-file-buffer-p slin/tab-line-buffer-order))
@@ -155,14 +229,17 @@
                  (not (memq buf slin/tab-line-buffer-order)))
         (setq slin/tab-line-buffer-order
               (append slin/tab-line-buffer-order (list buf)))))
-    ;; 若当前 buffer 是文件但尚未收录，确保包含；若无任何文件则返回当前 buffer
-    (let ((cur (current-buffer)))
+    ;; 仅保留当前工作区内的文件 Buffer
+    (let* ((ws-bufs (slin/tab-line--workspace-buffers))
+           (visible (cl-remove-if-not (lambda (b) (memq b ws-bufs))
+                                      slin/tab-line-buffer-order))
+           (cur (current-buffer)))
       (cond
-       (slin/tab-line-buffer-order
+       (visible
         (if (and (slin/tab-line-file-buffer-p cur)
-                 (not (memq cur slin/tab-line-buffer-order)))
-            (append slin/tab-line-buffer-order (list cur))
-          slin/tab-line-buffer-order))
+                 (not (memq cur visible)))
+            (append visible (list cur))
+          visible))
        (t (list cur)))))
 
   (setq tab-line-tabs-function #'slin/tab-line-tabs)
@@ -179,21 +256,21 @@
           (kill-buffer buffer)))))
   (define-key tab-line-tab-close-map [tab-line mouse-1] #'slin/tab-line-close-tab)
 
-  ;; 关闭除当前文件外的所有其他文件 Tab（类似 IDEA Close Other Tabs）
+  ;; 关闭当前工作区内除当前文件外的所有其他文件 Tab
   (defun slin/kill-other-file-buffers ()
-    "Close all opened file buffers except the current buffer."
+    "Close all opened file buffers in current workspace except the current buffer."
     (interactive)
     (let ((cur (current-buffer)))
-      (dolist (buf (buffer-list))
+      (dolist (buf (slin/tab-line--workspace-buffers))
         (when (and (not (eq buf cur))
                    (slin/tab-line-file-buffer-p buf))
           (kill-buffer buf)))))
 
-  ;; 关闭所有未修改的文件 Tab（类似 IDEA CloseAllUnmodifiedEditors / <leader>cu）
+  ;; 关闭当前工作区内所有未修改的文件 Tab (<leader>cu)
   (defun slin/kill-unmodified-file-buffers ()
-    "Close all unmodified opened file buffers."
+    "Close all unmodified opened file buffers in current workspace."
     (interactive)
-    (dolist (buf (buffer-list))
+    (dolist (buf (slin/tab-line--workspace-buffers))
       (when (and (slin/tab-line-file-buffer-p buf)
                  (not (buffer-modified-p buf)))
         (kill-buffer buf))))

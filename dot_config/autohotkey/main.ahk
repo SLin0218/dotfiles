@@ -306,7 +306,7 @@ CapsLock & o::
 }
 CapsLock & m::
 {
-   ToggleWSLApp(WSL_EMACS, "wsl.exe --cd ~ -- emacs", , "Hide")
+   ToggleWSLApp(WSL_EMACS, 'wsl.exe --cd ~ -- emacsclient -c -n -a ""', , "Hide")
    ;; ToggleApp("ahk_exe emacs.exe", "runemacs.exe", EnvGet("HOME"))
 }
 CapsLock & y::
