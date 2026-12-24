@@ -46,22 +46,34 @@ table ip singbox {
     # 优先强行发往 Mihomo 的特殊 CIDR（如 172.16.90.0/24，避免在下文被 172.16.0.0/12 直连拦截）
     ip daddr 172.16.90.0/24 meta l4proto {tcp, udp} mark set 1 tproxy to 127.0.0.1:9898 accept
 
-    # 先排除内网/保留网段及 Docker 内部 DNS，再处理外网 53 端口与代理流量
+    # 先排除内网/保留网段及 Docker 内部 DNS，再处理外网代理流量
     ip daddr @reserved_clusters return
-    udp dport 53 mark set 1 tproxy to 127.0.0.1:9898 accept
     meta l4proto {tcp, udp} mark set 1 tproxy to 127.0.0.1:9898 accept
   }
 
   chain output {
     type route hook output priority mangle; policy accept;
-    meta skuid "mihomo" accept
+    meta mark 255 accept
+
+    # 本机发出的 DNS (53) 交给下方 dns_dnat 链统一 DNAT 到 mihomo DNS，避免被 TPROXY 重复劫持
+    meta l4proto {tcp, udp} th dport 53 return
 
     # 优先强行发往 Mihomo 的特殊 CIDR
     ip daddr 172.16.90.0/24 meta l4proto {tcp, udp} mark set 1 accept
 
     ip daddr @reserved_clusters return
-    udp dport 53 mark set 1 accept
     meta l4proto {tcp, udp} mark set 1 accept
+  }
+
+  # 统一将本机发出的所有 DNS 请求（除 mihomo 自身与 127.0.0.0/8 本地回环外）
+  # DNAT 到 mihomo DNS 监听（127.0.0.1:1053），自动覆盖 WSL2 (10.255.255.254)、
+  # 物理机局域网路由器 DNS (192.168.x.x / 10.x.x.x / 172.16.x.x) 及公网 DNS，
+  # 同时规避 TPROXY 回包重新 bind 已占用地址时的 EADDRINUSE 冲突。
+  chain dns_dnat {
+    type nat hook output priority dstnat; policy accept;
+    meta mark 255 return
+    ip daddr 127.0.0.0/8 return
+    meta l4proto {tcp, udp} th dport 53 dnat to 127.0.0.1:1053
   }
 }
 

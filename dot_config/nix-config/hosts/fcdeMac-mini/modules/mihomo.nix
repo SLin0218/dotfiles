@@ -13,7 +13,7 @@ let
       }
     ]
     ++ mihomo-common.mkSettings.proxies;
-    rules = [ "IP-CIDR,172.16.90.0/24,TW" ] ++ mihomo-common.mkSettings.rules;
+    rules = [ "IP-CIDR,172.16.90.0/24,TW,no-resolve" ] ++ mihomo-common.mkSettings.rules;
   };
   yamlFormat = pkgs.formats.yaml { };
   mihomoConfig = yamlFormat.generate "mihomo-config.yaml" settings;

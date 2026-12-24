@@ -4,6 +4,7 @@ let
   mihomo-common = import ../../mihomo-common.nix { inherit lib; };
   settings = lib.recursiveUpdate (mihomo-common.mkSettings) {
     tun.enable = false;
+    routing-mark = 255;
     proxies = [ { name = "DNS"; type = "dns"; } ] ++ mihomo-common.mkSettings.proxies;
     rules = [ "DST-PORT,53,DNS" ] ++ mihomo-common.mkSettings.rules;
   };

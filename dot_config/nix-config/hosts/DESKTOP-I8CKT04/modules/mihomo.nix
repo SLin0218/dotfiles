@@ -4,6 +4,7 @@ let
   mihomo-common = import ../../../platforms/mihomo-common.nix { inherit lib; };
   settings = lib.recursiveUpdate (mihomo-common.mkSettings) {
     tun.enable = false;
+    routing-mark = 255;
     proxies = [
       {
         name = "TW";
@@ -14,7 +15,7 @@ let
       { name = "DNS"; type = "dns"; }
     ]
     ++ mihomo-common.mkSettings.proxies;
-    rules = [ "IP-CIDR,172.16.90.0/24,TW" "DST-PORT,53,DNS" ] ++ mihomo-common.mkSettings.rules;
+    rules = [ "IP-CIDR,172.16.90.0/24,TW,no-resolve" "DST-PORT,53,DNS" ] ++ mihomo-common.mkSettings.rules;
   };
   yamlFormat = pkgs.formats.yaml { };
   mihomoConfig = yamlFormat.generate "mihomo-config.yaml" settings;
