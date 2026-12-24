@@ -9,6 +9,7 @@
 {
   imports = [
     ../fonts.nix
+    ../nautilus-portal.nix
   ];
 
   wsl = {
@@ -140,6 +141,28 @@
     "L+ %t/wayland-0.lock - - - - /mnt/wslg/runtime-dir/wayland-0.lock"
   ];
 
+  # WSLg 不会主动拉起 graphical-session.target，导致依赖它的 xdg-desktop-portal 启动失败；
+  # 同时将 WSLg 的 Wayland/X11 环境变量同步给 systemd --user 与 D-Bus 激活环境，
+  # 使 Nautilus / xdg-desktop-portal 等按需拉起的服务能够正常连接 WSLg 显示并支持小数缩放。
+  systemd.user.services.wslg-graphical-session = {
+    description = "WSLg graphical session environment";
+    after = [
+      "systemd-tmpfiles-setup.service"
+      "dbus.socket"
+    ];
+    before = [
+      "graphical-session-pre.target"
+      "graphical-session.target"
+    ];
+    wants = [ "graphical-session.target" ];
+    wantedBy = [ "default.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${pkgs.dbus}/bin/dbus-update-activation-environment --systemd WAYLAND_DISPLAY=wayland-0 DISPLAY=:0 XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=WSL";
+    };
+  };
+
   # 保留 WSL /init 提供的 wslinfo / mount.drvfs 软链，避免 usr-merge 迁移 /bin 后缺失导致 PFW 等工具无法识别运行中的 WSL VM
   system.activationScripts.wslBinLinks = {
     deps = [ "populateBin" ];
@@ -160,14 +183,6 @@
         glibc
       ];
     };
-  };
-
-  xdg.portal = {
-    enable = true;
-    extraPortals = [
-      pkgs.xdg-desktop-portal-gtk
-    ];
-    config.common.default = "*";
   };
 
   services = {

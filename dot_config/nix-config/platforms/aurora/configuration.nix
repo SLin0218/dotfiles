@@ -11,6 +11,7 @@
     ../nixos/modules/mihomo.nix
     ../nixos/modules/keyd.nix
     ../fonts.nix
+    ../nautilus-portal.nix
   ];
 
   nixpkgs.config.allowUnfree = true;
@@ -187,10 +188,14 @@
     };
   };
 
-  xdg.portal = {
-    enable = true;
-    extraPortals = [
-      pkgs.xdg-desktop-portal-gtk
+  xdg.portal.config.hyprland = {
+    default = [
+      "hyprland"
+      "gtk"
+    ];
+    "org.freedesktop.impl.portal.FileChooser" = [
+      "nautilus"
+      "gtk"
     ];
   };
 
