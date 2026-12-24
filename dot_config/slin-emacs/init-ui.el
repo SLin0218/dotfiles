@@ -26,7 +26,7 @@
 
 (cond
  ((eq system-type 'darwin) (setq slin/font-size 16))
- (sys/wsl-p (setq slin/font-size 13))
+ (sys/wsl-p (setq slin/font-size 18))
  ((eq system-type 'windows-nt) (setq slin/font-size 11)))
 
 (defun load-font-setup (&optional frame)
@@ -186,11 +186,11 @@
   (tab-line-separator " ")              ; 文件标签间留出轻微水平间隙，首标签仍紧贴左边缘
   (tab-line-exclude-modes
    '(completion-list-mode helpful-mode help-mode
-                   messages-buffer-mode special-mode magit-mode magit-status-mode
-                   vterm-mode eat-mode eshell-mode compilation-mode dape-repl-mode
-                   grep-mode occur-mode flymake-diagnostics-buffer-mode embark-collect-mode
-                   clutch-result-mode clutch-record-mode clutch-plan-mode
-                   clutch-describe-mode clutch-er-mode))
+                          messages-buffer-mode special-mode magit-mode magit-status-mode
+                          vterm-mode eat-mode eshell-mode compilation-mode dape-repl-mode
+                          grep-mode occur-mode flymake-diagnostics-buffer-mode embark-collect-mode
+                          clutch-result-mode clutch-record-mode clutch-plan-mode
+                          clutch-describe-mode clutch-er-mode))
   :config
   (setq tab-line-close-button
         (propertize " × "
