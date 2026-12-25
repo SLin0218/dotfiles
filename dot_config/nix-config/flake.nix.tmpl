@@ -60,6 +60,11 @@
       url = "github:numtide/llm-agents.nix";
     };
 
+    java-analyzer = {
+      url = "github:SLin0218/java-analyzer";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
   };
 
   outputs =

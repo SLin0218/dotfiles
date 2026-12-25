@@ -30,6 +30,9 @@
         qoder-cli-cn = if inputs ? llm-agents && inputs.llm-agents.packages ? ${prev.stdenv.hostPlatform.system}
                        then inputs.llm-agents.packages.${prev.stdenv.hostPlatform.system}.qoder-cli-cn
                        else null;
+        java-analyzer = if inputs ? java-analyzer && inputs.java-analyzer.packages ? ${prev.stdenv.hostPlatform.system}
+                        then inputs.java-analyzer.packages.${prev.stdenv.hostPlatform.system}.default
+                        else null;
       };
     in
     commonOverlays // (if isLinux then linuxOverlays else {})

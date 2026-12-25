@@ -31,6 +31,7 @@ let
         jdk
         pkgs.maven
         pkgs.mvn-springboot-debug
+        pkgs.java-analyzer
       ];
       JAVA_HOME = "${javaHome}";
       shellHook = ''
