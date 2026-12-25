@@ -12,18 +12,20 @@
 ;; 3. LSP 客户端 Eglot 配置与深度集成
 ;; ---------------------------------------------------------------------------
 (defun my-eglot-ensure-safe ()
-  "仅在关联了真实物理文件，且非后台高亮等临时上下文 (non-essential) 时，才启动 Eglot LSP."
+  "仅在关联了真实物理文件，且非后台高亮或第三方依赖目录时，才启动 Eglot LSP."
   (when (and buffer-file-name
              (not non-essential)
              (not (string-match-p "\\.\\(tmp\\|tmpl\\)\\'" buffer-file-name))
-             (not (string-match-p "eglot-jdtls-sources" buffer-file-name)))
+             (not (string-match-p
+                   "\\(java-analyzer/\\(sources\\|jdk-sources\\|stubs\\)/\\|/node_modules/\\|/nix/store/\\)"
+                   buffer-file-name)))
     (eglot-ensure)))
 
 (use-package eglot
   :ensure nil
   :hook
   ((python-mode python-ts-mode
-                ;; java-mode / java-ts-mode 不自动启动 JDTLS，需要时手动执行 M-x eglot
+                java-mode java-ts-mode
                 vue-mode
                 js-mode js-ts-mode
                 typescript-ts-mode tsx-ts-mode
@@ -33,7 +35,11 @@
                 lua-mode yaml-mode nix-mode) . my-eglot-ensure-safe)
   :config
   ;; 限制 Eglot 的文件监听，防止大项目下文件描述符被耗尽
-  (setq eglot-ignored-server-capabilities '(:workspace/didChangeWatchedFiles))
+  (setq eglot-ignored-server-capabilities '(:workspace/didChangeWatchedFiles)
+        ;; 通过 xref 跳转到项目外文件（如 node_modules/*.d.ts）时，复用原项目 LSP 而不新启实例
+        eglot-extend-to-xref t
+        ;; 项目的最后一个受管 buffer 关闭后，自动关闭对应 LSP 进程，避免残留空实例
+        eglot-autoshutdown t)
 
   ;; 优化 eglot-rename 体验：自动预填当前符号，且重命名 Java 类时同步重命名 .java 文件并自动重连 LSP 消除报错
   (defun my/eglot-rename-with-initial-input (orig-fn newname)
@@ -195,35 +201,9 @@
                       (:vue (:hybridMode :json-false)
                        ,@(when tsdk `(:typescript (:tsdk ,tsdk)))))))))
 
-  ;; 全局 LSP 工作区参数 (参考 Eclipse 与 VS Code Java 最佳实践)
+  ;; 全局 LSP 工作区参数
   (setq-default eglot-workspace-configuration
-                '((:pyright . (:python (:analysis (:completeFunctionParens t))))
-                  (:java . (:autobuild (:enabled t)
-                                       :maxConcurrentBuilds 2
-                                       :edit (:validateAllOpenBuffersOnChanges :json-false)
-                                       :import (:resourceFilters ["node_modules" "\\.git" "build" "bin" "target" "dist" ".gradle" ".metadata" ".settings" ".project" ".classpath"]
-                                                                 :maven (:offline (:enabled :json-false) :downloadSources t :downloadJavadocs :json-false)
-                                                                 :gradle (:offline (:enabled :json-false) :downloadSources t :downloadJavadocs :json-false))
-                                       :configuration (:updateBuildConfiguration "automatic")
-                                       :referencesCodeLens (:enabled :json-false)
-                                       :implementationsCodeLens (:enabled :json-false)
-                                       :signatureHelp (:enabled t :description (:enabled t))
-                                       :quickfix (:showAt "line")
-                                       :saveActions (:organizeImports :json-false)
-                                       :sources (:organizeImports (:starThreshold 99 :staticStarThreshold 99))
-                                       :completion (:favoriteStaticMembers ["org.junit.Assert.*"
-                                                                            "org.junit.jupiter.api.Assertions.*"
-                                                                            "org.mockito.Mockito.*"
-                                                                            "org.assertj.core.api.Assertions.*"
-                                                                            "java.util.Objects.requireNonNull"
-                                                                            "java.util.Objects.requireNonNullElse"]
-                                                                           :importOrder ["java" "javax" "jakarta" "org" "com" ""]
-                                                                           :guessMethodArguments t
-                                                                           :matchCase "off"
-                                                                           :maxResults 50)
-                                       :eclipse (:downloadSources t)
-                                       :contentProvider (:preferred "fernflower")
-                                       :decompiler (:fernflower (:bLineNumberTable "1"))))))
+                '((:pyright . (:python (:analysis (:completeFunctionParens t))))))
 
   (advice-add 'jsonrpc-events-buffer :filter-return
               (lambda (buf)
@@ -243,8 +223,8 @@
   "打开或跳转到当前活跃的 Eglot LSP 调试与事件日志 Buffer."
   (interactive)
   (if-let* ((server (or (eglot-current-server)
-                        (and (fboundp '+eglot/jdtls-find-active-server)
-                             (+eglot/jdtls-find-active-server))
+                        (and (fboundp '+java/find-active-server)
+                             (+java/find-active-server))
                         (cl-first (apply #'append (hash-table-values eglot--servers-by-project))))))
       (pop-to-buffer (jsonrpc-events-buffer server))
     (user-error "当前无活跃的 Eglot LSP 服务器")))

@@ -71,7 +71,7 @@
 (require 'init-project)      ; 项目管理、单进程后台常驻与工作区隔离
 (require 'init-lang)         ; Tree-sitter 与常见语言 Major Modes
 (require 'init-lsp)          ; LSP 客户端 Eglot 与服务端映射
-(require 'init-java)         ; Java/JDTLS 集成
+(require 'init-java)         ; Java (java-analyzer) 集成
 (require 'init-format)       ; 代码格式化、检查与折叠
 
 ;; 5. 延迟/按需加载应用与扩展模块（按实际打开的模式/命令触发）

@@ -611,7 +611,7 @@
   :custom
   (recentf-auto-cleanup 'never)
   (recentf-max-saved-items 500)
-  (recentf-exclude '("/tmp/" "/ssh:" "\\.git/" "/elpa/" "eglot-jdtls-sources"))
+  (recentf-exclude '("/tmp/" "/ssh:" "\\.git/" "/elpa/" "java-analyzer/\\(sources\\|jdk-sources\\|stubs\\)"))
   :init
   (recentf-mode 1))
 
