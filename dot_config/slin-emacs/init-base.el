@@ -9,6 +9,7 @@
 ;;; Code:
 
 (eval-when-compile (require 'evil nil t))
+(defvar sys/wsl-p)
 
 ;; 现代撤销/重做体系
 (use-package undo-fu)
@@ -633,8 +634,7 @@
           (lambda ()
             (setq-local line-spacing 0.25)))   ; EWW 视图专属舒适行间距
 
-(when (and (eq system-type 'gnu/linux)
-           (getenv "WSL_DISTRO_NAME"))
+(when sys/wsl-p
   ;; WSLg (Wayland) 统一使用 utf-8 编码及请求类型，彻底解决从 Windows 粘贴到 Emacs 乱码的问题
   (set-clipboard-coding-system 'utf-8)
   (set-selection-coding-system 'utf-8)

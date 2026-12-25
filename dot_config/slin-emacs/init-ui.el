@@ -9,6 +9,7 @@
 ;;; Code:
 
 (eval-when-compile (require 'evil nil t))
+(defvar sys/wsl-p)
 
 (global-display-line-numbers-mode 1)     ; 行号显示
 (global-hl-line-mode 1)                  ; 高亮当前光标行
@@ -19,10 +20,6 @@
 
 (defvar slin/font-size 12
   "默认字号.")
-
-(defconst sys/wsl-p
-  (and (eq system-type 'gnu/linux)
-       (getenv "WSL_DISTRO_NAME")))
 
 (cond
  ((eq system-type 'darwin) (setq slin/font-size 16))
@@ -71,7 +68,7 @@
   :hook (after-init . doom-modeline-mode)
   :config
   (setq doom-modeline-bar-width 0)
-  (setq doom-modeline-buffer-file-name-style 'truncate-nil)
+  (setq doom-modeline-buffer-file-name-style 'auto)
   ;; 工作区已由顶部 tab-bar 清晰展示，底部状态栏不再重复显示
   (setq doom-modeline-workspace-name nil)
 

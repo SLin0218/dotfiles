@@ -49,6 +49,17 @@
 (setq-default indent-tabs-mode nil)
 (setq-default tab-width 4)
 
+;; 平台检测：WSL 环境判定（兼容 systemd user daemon 等缺少 WSL_DISTRO_NAME 的场景）
+(defconst sys/wsl-p
+  (and (eq system-type 'gnu/linux)
+       (or (getenv "WSL_DISTRO_NAME")
+           (and (boundp 'operating-system-release)
+                (stringp operating-system-release)
+                (string-match-p "WSL\\|microsoft" operating-system-release))
+           (file-exists-p "/proc/sys/fs/binfmt_misc/WSLInterop"))
+       t)
+  "Non-nil when running inside WSL (including systemd daemon).")
+
 ;; M-x 命令历史保留
 (savehist-mode 1)
 
