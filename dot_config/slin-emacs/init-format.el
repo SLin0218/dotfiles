@@ -108,8 +108,11 @@
     (call-interactively #'apheleia-format-buffer))
    ((and (bound-and-true-p eglot--managed-mode)
          (fboundp 'eglot-server-capable)
-         (eglot-server-capable :formattingProvider))
-    (eglot-format))
+         (or (eglot-server-capable :documentFormattingProvider)
+             (eglot-server-capable :documentRangeFormattingProvider)))
+    (if (use-region-p)
+        (eglot-format (region-beginning) (region-end))
+      (eglot-format-buffer)))
    ((fboundp 'apheleia-format-buffer)
     (call-interactively #'apheleia-format-buffer))
    (t
