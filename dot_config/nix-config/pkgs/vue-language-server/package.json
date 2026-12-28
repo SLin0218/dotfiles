@@ -1,0 +1,9 @@
+{
+  "name": "vue-language-server-bundle",
+  "version": "3.4.5",
+  "private": true,
+  "dependencies": {
+    "@vue/language-server": "3.4.5",
+    "@vue/typescript-plugin": "3.4.5"
+  }
+}

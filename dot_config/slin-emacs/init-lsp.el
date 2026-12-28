@@ -184,22 +184,31 @@
                          (file-exists-p (expand-file-name "typescript.js" dir))))
                   candidates)))
 
-  ;; Vue SFC 与 TypeScript / JavaScript 统一使用 Volar (@vue/language-server)：
-  ;; 单 LSP 进程同时提供 .vue 与 .ts/.js 的补全、类型检查与跳转定义
+  ;; Vue SFC 与 TypeScript / JavaScript：
+  ;; 优先通过 rassumfrassum (`rass vue`) 桥接 @vue/language-server v3 与 typescript-language-server
+  ;; （负责转发 v3 必需的 tsserver/request 协议，同时兼顾 .vue 与 .ts/.js）；
+  ;; 若环境中未安装 `rass`，则回退至 Volar v2 的单进程模式（hybridMode: false）。
   (add-to-list 'eglot-server-programs
                `((vue-mode js-mode js-ts-mode typescript-ts-mode tsx-ts-mode) .
                  ,(lambda (&rest _)
-                    (let ((vls-cmd (if (eq system-type 'windows-nt)
-                                       (or (executable-find "vue-language-server.cmd")
-                                           (executable-find "vue-language-server")
-                                           "vue-language-server")
-                                     (or (executable-find "vue-language-server")
-                                         "vue-language-server")))
-                          (tsdk (my/find-typescript-tsdk)))
-                    `(,vls-cmd "--stdio"
-                      :initializationOptions
-                      (:vue (:hybridMode :json-false)
-                       ,@(when tsdk `(:typescript (:tsdk ,tsdk)))))))))
+                    (let ((rass-cmd (if (eq system-type 'windows-nt)
+                                        (or (executable-find "rass.exe")
+                                            (executable-find "rass.cmd")
+                                            (executable-find "rass"))
+                                      (executable-find "rass"))))
+                      (if rass-cmd
+                          `(,rass-cmd "vue")
+                        (let ((vls-cmd (if (eq system-type 'windows-nt)
+                                           (or (executable-find "vue-language-server.cmd")
+                                               (executable-find "vue-language-server")
+                                               "vue-language-server")
+                                         (or (executable-find "vue-language-server")
+                                             "vue-language-server")))
+                              (tsdk (my/find-typescript-tsdk)))
+                          `(,vls-cmd "--stdio"
+                            :initializationOptions
+                            (:vue (:hybridMode :json-false)
+                             ,@(when tsdk `(:typescript (:tsdk ,tsdk)))))))))))
 
   ;; 全局 LSP 工作区参数
   (setq-default eglot-workspace-configuration

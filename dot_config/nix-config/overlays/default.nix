@@ -26,7 +26,16 @@
 
       # 跨平台通用包和重载
       commonOverlays = {
-        inherit (localPkgs) t jar-launcher apifox-cli jbrsdk-17 mvn-springboot-debug lxgw-975-yuan;
+        inherit (localPkgs)
+          t
+          jar-launcher
+          apifox-cli
+          jbrsdk-17
+          mvn-springboot-debug
+          lxgw-975-yuan
+          rassumfrassum
+          vue-language-server
+          ;
         qoder-cli-cn = if inputs ? llm-agents && inputs.llm-agents.packages ? ${prev.stdenv.hostPlatform.system}
                        then inputs.llm-agents.packages.${prev.stdenv.hostPlatform.system}.qoder-cli-cn
                        else null;

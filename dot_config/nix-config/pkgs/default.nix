@@ -9,4 +9,6 @@ pkgs: {
   mvn-springboot-debug = import ./mvn-springboot-debug.nix { inherit pkgs; };
   lxgw-975-yuan = import ./lxgw-975-yuan.nix { inherit pkgs; };
   pinentry-fprint-ui = import ./pinentry-fprint-ui { inherit pkgs; };
+  rassumfrassum = import ./rassumfrassum.nix { inherit pkgs; };
+  vue-language-server = import ./vue-language-server { inherit pkgs; };
 }
