@@ -34,6 +34,11 @@
 [difftool]
   prompt = false
   trustExitCode = true
+[diff]
+  colorMoved = default
+[alias]
+  dft = -c core.pager="less -RFX" -c diff.external=difft diff
+  dfts = -c core.pager="less -RFX" -c diff.external=difft diff --staged
 [commit]
   gpgsign = true
 [log]
