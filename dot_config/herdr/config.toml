@@ -1,0 +1,134 @@
+# Herdr 配置文件（由 Chezmoi 管理）
+# 文档: https://herdr.dev/docs/configuration/
+# 配色对齐全局 Catppuccin Mocha (Lavender)，快捷键对齐 Zellij (Ctrl+b 前缀)
+
+onboarding = false
+
+[terminal]
+shell_mode = "auto"
+new_cwd = "follow"
+kitty_graphics = true
+
+[update]
+# 由 Nix Flake (llm-agents.nix) 统一管理版本，关闭内置更新检查提示
+version_check = false
+manifest_check = true
+
+[theme]
+name = "catppuccin"
+
+[theme.custom]
+# Catppuccin Mocha Lavender（终端底色为 Base #1e1e2e，分割线与激活行顺移至 Surface0/Surface1 避免撞色）
+accent = "#b4befe"
+surface_dim = "#313244"
+active_row_bg = "#313244"
+selection_bg = "#45475a"
+
+[ui]
+accent = "#b4befe"
+status_indicators = "dots"
+agent_panel_sort = "priority"
+prompt_new_tab_name = false
+show_agent_labels_on_pane_borders = true
+pane_borders = "auto"
+pane_outer_borders = true
+window_title = "{hostname}: {workspace}"
+tab_bar_position = "top"
+tab_bar_right = [
+  { type = "zoom" },
+  { type = "hostname" },
+  { type = "datetime", format = "%H:%M" },
+]
+tab_bar_right_separator = " · "
+
+[ui.toast]
+delivery = "herdr"
+delay_seconds = 1
+
+[ui.toast.herdr]
+position = "bottom-right"
+
+[worktrees]
+directory = "~/.herdr/worktrees"
+
+[session]
+resume_agents_on_restore = true
+startup_per_agent_delay_ms = 100
+
+[remote]
+manage_ssh_config = true
+
+[keys]
+# 双前缀：裸终端直接按 tmux 原生 Ctrl+b；嵌套在 Zellij 里时按 Ctrl+a 避免冲突
+# （连按两次相同前缀可将原键透传给内层程序）
+prefix = ["ctrl+a", "ctrl+b"]
+
+# --- 面板（Pane）：对齐 tmux 原生习惯 + Vim 方向 ---
+split_vertical = ["prefix+%", "prefix+|", "prefix+v"]
+split_horizontal = ["prefix+\"", "prefix+minus"]
+focus_pane_left = ["prefix+h", "prefix+left"]
+focus_pane_down = ["prefix+j", "prefix+down"]
+focus_pane_up = ["prefix+k", "prefix+up"]
+focus_pane_right = ["prefix+l", "prefix+right"]
+cycle_pane_next = ["prefix+o", "prefix+tab"]
+cycle_pane_previous = "prefix+shift+tab"
+last_pane = "prefix+;"
+swap_pane_left = "prefix+shift+h"
+swap_pane_down = "prefix+shift+j"
+swap_pane_up = "prefix+shift+k"
+swap_pane_right = "prefix+shift+l"
+zoom = "prefix+z"
+close_pane = "prefix+x"
+resize_mode = "prefix+r"
+resize_pane_left = ["prefix+ctrl+left", "prefix+ctrl+h"]
+resize_pane_down = ["prefix+ctrl+down", "prefix+ctrl+j"]
+resize_pane_up = ["prefix+ctrl+up", "prefix+ctrl+k"]
+resize_pane_right = ["prefix+ctrl+right", "prefix+ctrl+l"]
+
+# --- 窗口（Tab）：对齐 tmux Window 快捷键 + Ctrl+Tab / Ctrl+Shift+Tab 直切 ---
+new_tab = "prefix+c"
+next_tab = ["prefix+n", "ctrl+tab"]
+previous_tab = ["prefix+p", "ctrl+shift+tab"]
+switch_tab = "prefix+1..9"
+rename_tab = ["prefix+comma", "prefix+shift+t"]
+close_tab = ["prefix+&", "prefix+shift+x"]
+move_tab_previous = ["prefix+{", "prefix+<"]
+move_tab_next = ["prefix+}", "prefix+>"]
+
+# --- 会话 / 工作区（Workspace）：对齐 tmux Session 快捷键 ---
+detach = ["prefix+d", "prefix+q"]
+goto = ["prefix+s", "prefix+g"]
+workspace_picker = "prefix+w"
+previous_workspace = "prefix+("
+next_workspace = "prefix+)"
+rename_workspace = ["prefix+$", "prefix+shift+w"]
+new_workspace = "prefix+shift+n"
+close_workspace = "prefix+shift+d"
+
+# --- 复制、滚动与配置 ---
+copy_mode = "prefix+["
+edit_scrollback = "prefix+e"
+help = "prefix+?"
+settings = "prefix+shift+s"
+reload_config = "prefix+shift+r"
+toggle_sidebar = "prefix+b"
+
+# --- Herdr 专属：Agent 与 Worktree ---
+open_notification_target = "prefix+shift+o"
+previous_agent = "prefix+alt+p"
+next_agent = "prefix+alt+n"
+focus_agent = "prefix+alt+1..9"
+new_worktree = "prefix+shift+g"
+
+[[keys.command]]
+key = "prefix+alt+g"
+type = "popup"
+command = "lazygit"
+description = "open lazygit"
+width = "85%"
+height = "85%"
+
+[experimental]
+# 配合 Rime / Fcitx5 输入法，在隐藏硬件光标的 Agent TUI 中保持候选框跟随
+reveal_hidden_cursor_for_cjk_ime = true
+cjk_ime_agents = ["agy", "qodercli", "claude", "codex", "pi"]

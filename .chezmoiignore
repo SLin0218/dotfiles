@@ -9,6 +9,7 @@ README.md
 
 .config/zsh
 .config/kitty
+.config/herdr
 .config/nix
 .config/nix-config
 .config/keyd
