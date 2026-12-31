@@ -84,6 +84,7 @@
 (require 'init-lsp)          ; LSP 客户端 Eglot 与服务端映射
 (require 'init-java)         ; Java (java-analyzer) 集成
 (require 'init-format)       ; 代码格式化、检查与折叠
+(require 'init-ai-review)    ; AI 代码审计闭环 (Difftastic + Zellij 批注直投)
 
 ;; 5. 延迟/按需加载应用与扩展模块（按实际打开的模式/命令触发）
 (with-eval-after-load 'org (require 'init-org))
@@ -104,6 +105,10 @@
 (defun slin/byte-compile-config ()
   "Byte-compile all slin-emacs config files except init-secret.el."
   (interactive)
+  ;; 确保编译期已加载 evil，避免 evil-define-key 宏未被展开而编成普通函数调用
+  (when (and (not (featurep 'evil)) (fboundp 'package-activate-all))
+    (package-activate-all))
+  (require 'evil)
   (let* ((dir (file-name-directory (or (locate-library "slin-emacs")
                                        (expand-file-name "slin-emacs" user-emacs-directory))))
          (files (directory-files dir t "\\.el$" t))

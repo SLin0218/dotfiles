@@ -422,6 +422,7 @@
      "^\\*Backtrace\\*$"
      "^\\*Compile-Log\\*$"
      "^\\*envrc\\*$"
+     "^\\*ai-review.*\\*$"
      help-mode
      helpful-mode
      compilation-mode
@@ -477,6 +478,7 @@
                   ((string-match-p "grep\\|occur\\|embark" lower) "󰍉")
                   ((string-match-p "compil" lower)             "󰣪")
                   ((string-match-p "message" lower)            "󰍩")
+                  ((string-match-p "ai-review" lower)          "󰍡")
                   (t                                           "󱂬"))))
       (format "%s %s" icon clean)))
 

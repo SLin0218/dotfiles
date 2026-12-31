@@ -137,6 +137,13 @@
   (evil-define-key '(normal visual) 'global (kbd "<leader>ar") 'gptel-rewrite)
   (evil-define-key '(normal visual) 'global (kbd "<leader>as") 'gptel-send)
   (evil-define-key '(normal visual) 'global (kbd "<leader>aa") 'gptel-add)
+  ;; AI 代码审计闭环 (行级批注本 + Zellij Agent Pane 直投)
+  (evil-define-key '(normal visual) 'global (kbd "<leader>an") 'slin/ai-review-add-note)
+  (evil-define-key 'normal 'global (kbd "<leader>av") 'slin/ai-review-open)
+  (evil-define-key 'normal 'global (kbd "<leader>az") 'slin/ai-review-send-to-zellij)
+  (evil-define-key 'normal 'global (kbd "<leader>aZ") 'slin/zellij-select-agent-pane)
+  (evil-define-key 'normal 'global (kbd "<leader>ay") 'slin/ai-review-copy-all)
+  (evil-define-key 'normal 'global (kbd "<leader>ax") 'slin/ai-review-clear)
   ;; 代码格式化与 Quickfix / Code Actions
   (evil-define-key 'normal 'global (kbd "<leader>fm") 'my/format-buffer)
   (evil-define-key 'normal 'global (kbd "<leader>da") 'eglot-code-actions)
@@ -233,9 +240,10 @@
   (evil-define-key 'normal 'global (kbd "<leader>mg") 'magit)
   ;; 快速查看 blame 类似 idea Git Annotate
   (evil-define-key 'normal 'global (kbd "<leader>mb") 'magit-blame-addition)
-  ;; 左右分屏代码对比 (类似 IDEA Diff)
+  ;; 左右分屏代码对比 (类似 IDEA Diff) 与 AST 语义级 Diff (Difftastic)
   (evil-define-key 'normal 'global (kbd "<leader>me") 'my/code-diff-dwim)
   (evil-define-key 'normal 'global (kbd "<leader>mE") 'magit-ediff)
+  (evil-define-key 'normal 'global (kbd "<leader>md") 'slin/difftastic-dwim)
 
   (evil-mode 1))
 
