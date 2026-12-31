@@ -24,6 +24,7 @@
   home = {
     homeDirectory = "/home/lin";
     packages = with pkgs; [
+      jadx
       zip
       unzip
       wl-clipboard
