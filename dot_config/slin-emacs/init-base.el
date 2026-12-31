@@ -505,7 +505,7 @@
   (setq git-commit-summary-max-length 72)
   (define-key git-commit-mode-map (kbd "C-c C-a") #'my/magit-generate-commit-message)
   (with-eval-after-load 'evil
-    (evil-define-key 'normal git-commit-mode-map (kbd "<leader>ag") #'my/magit-generate-commit-message)))
+    (evil-define-key* 'normal git-commit-mode-map (kbd "<leader>ag") #'my/magit-generate-commit-message)))
 
 (global-auto-revert-mode 1)
 
@@ -628,7 +628,7 @@
 (with-eval-after-load 'eww
   (define-key eww-mode-map (kbd "i") #'eww-toggle-images)
   (with-eval-after-load 'evil
-    (evil-define-key 'normal eww-mode-map (kbd "i") #'eww-toggle-images)))
+    (evil-define-key* 'normal eww-mode-map (kbd "i") #'eww-toggle-images)))
 
 (add-hook 'eww-mode-hook
           (lambda ()
